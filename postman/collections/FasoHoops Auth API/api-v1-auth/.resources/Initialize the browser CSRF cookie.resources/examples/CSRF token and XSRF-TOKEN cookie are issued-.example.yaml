@@ -1,0 +1,27 @@
+$kind: http-example
+name: CSRF token and XSRF-TOKEN cookie are issued.
+request:
+  url: "{{baseUrl}}/api/v1/auth/csrf"
+  method: GET
+  headers:
+    Accept: application/json
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    - key: Set-Cookie
+      value: string
+      disabled: false
+      description: Non-HttpOnly XSRF-TOKEN cookie; never an authentication credential.
+    - key: Content-Type
+      value: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "token": "csrf-token-placeholder"
+      }
+order: 1000
