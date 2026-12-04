@@ -63,3 +63,4 @@ Terminer les décisions de l'étape 1 avec le responsable produit/FEBBA ; faire 
 - `SecurityConfigTest` : 7 tests passent, couvrant le cookie, CSRF, Origin exact sur refresh/logout et le pré-vol CORS depuis Vite avec `X-XSRF-TOKEN`.
 - Frontend après restauration : typecheck, 12 tests et build passent ; bundle 160,96 kB gzip sous la limite de 200 kB ; audit npm : 0 vulnérabilité ; lint : 0 erreur et 3 avertissements.
 - Les protections CSRF/Origin sont en place ; l'authentification métier/JWT, les comptes et la persistance des refresh tokens restent à implémenter.
+- Les filtres Spring renvoient désormais `401 UNAUTHORIZED` et `403 ACCESS_DENIED` en Problem Details RFC 9457 ; le compte mémoire généré automatiquement est exclu de l'application principale.

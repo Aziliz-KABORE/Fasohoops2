@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @WebMvcTest(controllers = {SecurityProbeController.class, CsrfController.class})
@@ -39,16 +40,19 @@ class SecurityConfigTest {
     }
 
     @Test
-    @DisplayName("Identity and logout require bearer authentication; refresh uses CSRF-protected cookie auth")
+    @DisplayName("Identity and logout require authentication; refresh uses CSRF-protected cookie auth")
     void sensitiveAuthRoutesUseTheExpectedCredential() throws Exception {
         mockMvc.perform(get("/api/v1/auth/me"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
         mockMvc.perform(post("/api/v1/auth/refresh").with(csrf())
                         .header(HttpHeaders.ORIGIN, "http://localhost:3000"))
                 .andExpect(status().isNoContent());
         mockMvc.perform(post("/api/v1/auth/logout").with(csrf())
                         .header(HttpHeaders.ORIGIN, "http://localhost:3000"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
     @Test

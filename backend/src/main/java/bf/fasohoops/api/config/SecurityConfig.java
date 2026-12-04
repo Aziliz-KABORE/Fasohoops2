@@ -1,5 +1,7 @@
 package bf.fasohoops.api.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -8,14 +10,12 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-import org.springframework.security.web.csrf.CsrfTokenRepository;
-import org.springframework.security.web.csrf.CsrfFilter;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 /**
  * Stateless API security baseline with exact public routes and cookie-backed CSRF.
@@ -52,6 +52,12 @@ public class SecurityConfig {
                 // Cookie credentials are accepted only from the configured browser origins.
                 .addFilterBefore(new CookieAuthOriginFilter(corsConfig.allowedOrigins(), objectMapper),
                         CsrfFilter.class)
+
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(
+                                SecurityProblemResponses.authenticationEntryPoint(objectMapper))
+                        .accessDeniedHandler(
+                                SecurityProblemResponses.accessDeniedHandler(objectMapper)))
 
                 // Session : sans état — pas de session HTTP côté serveur
                 .sessionManagement(session ->
