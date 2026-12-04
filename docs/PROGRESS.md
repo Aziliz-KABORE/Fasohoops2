@@ -6,7 +6,7 @@ Légende : `✅` critères vérifiés · `🟡` prototype ou travail local à in
 
 | Étape | Libellé | Statut | État observé |
 | --- | --- | --- | --- |
-| 0 | Reprise et vérité du dépôt | 🔄 | Feuille de route et CI préparées ; commits `9637a8a`, `f2def81`, `68b5d20`, `85f5fc9` et `d974b7c` poussés sur `docs/product-decisions` ; PR et protection GitHub de `dev` restent à vérifier. |
+| 0 | Reprise et vérité du dépôt | 🔄 | Feuille de route et CI préparées ; prototype et correctifs de sécurité publiés sur `docs/product-decisions` ; PR et protection GitHub de `dev` restent à vérifier. |
 | 1 | Décisions produit et contrat | 🔄 | PWA, confidentialité des mineurs, contrat CinetPay, erreurs RFC 9457 et glossaire alignés ; périmètre MVP et critères FEBBA restent à valider. |
 | 2 | Backend sécurité et identité | 🔄 | Accès resserré, Actuator dev limité et protections CSRF et Origin actives sur refresh/logout ; 7 tests ciblés passent. Flux d'identité/JWT et persistance utilisateur restent à implémenter. |
 | 3 | Verticale joueurs full stack | 🟡 | Annuaire et fiches frontend avec mocks ; API métier absente. |
