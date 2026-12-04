@@ -21,7 +21,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 public abstract class AbstractIntegrationTest {
 
     @org.testcontainers.junit.jupiter.Container
-    @org.springframework.boot.testcontainers.service.connections.ServiceConnection
+    @org.springframework.boot.testcontainers.service.connection.ServiceConnection
     static final org.testcontainers.containers.PostgreSQLContainer<?> POSTGRES =
             new org.testcontainers.containers.PostgreSQLContainer<>("postgres:16-alpine")
                     .withDatabaseName("fasohoops_test")

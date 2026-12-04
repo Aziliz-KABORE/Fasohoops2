@@ -15,6 +15,7 @@ Plateforme nationale de détection, de recrutement et de suivi du basketball bur
 
 ```powershell
 cd backend
+Copy-Item .env.example .env
 .\mvnw.cmd -B clean verify
 docker compose up -d --build
 ```
@@ -34,15 +35,21 @@ Application disponible sur `http://localhost:3000` (proxy `/api` -> `http://loca
 
 | Étape | Périmètre | Statut |
 |---|---|---|
-| 0 | Cadrage, backend fondations & compréhension produit | ✅ |
-| 1 | Arborescence frontend & documentation d'architecture | ✅ |
-| 2 | Configuration outillage, Vite/TS/ESLint/Vitest/Husky | 🟡 |
-| 3 | Couche fondation (axios, intercepteurs, auth mémoire, UI, layout) | ⏳ |
-| 4 | Fonctionnalité verticale : annuaire & fiches joueurs | ⏳ |
-| 5 | Autres fonctionnalités métier (auth, clubs, guardian, paiement, messages, admin…) | ⏳ |
-| 6 | Docker, nginx, CI/CD | ⏳ |
+| 0 | Reprise et vérité du dépôt | 🔄 |
+| 1 | Décisions produit et contrat API | ⏳ |
+| 2 | Backend sécurité et identité | ⏳ |
+| 3 | Verticale joueurs full stack | 🟡 Frontend prototype avec mocks |
+| 4 | Recrutement et rôles | 🟡 Prototype partiel, API absente |
+| 5 | Consentement, messagerie et événements | ⏳ |
+| 6 | Statistiques et paiements | ⏳ |
+| 7 | Expérience et accessibilité | 🔄 |
+| 8 | Livraison et exploitation | ⏳ |
+| 9 | Préproduction et pilote | ⏳ |
 
 > Détail complet et vérifications dans [`docs/PROGRESS.md`](docs/PROGRESS.md).
+> Plan de reprise, critères de sortie et sécurisation de la branche `dev` : [`docs/implementation-roadmap.md`](docs/implementation-roadmap.md).
+
+> Le frontend utilise des données simulées en développement lorsque `VITE_ENABLE_MOCKS=true`. Les parcours métier ne sont pas encore intégrés au backend ; consultez la progression avant toute démonstration avec des données réelles.
 
 ## Carte de la documentation
 
