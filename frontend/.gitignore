@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build & reports
+dist/
+dist-e2e/
+dist-ssr/
+coverage/
+reports/
+playwright-report/
+test-results/
+
+# Env
+.env
+.env.e2e
+.env.local
+.env.*.local
+!.env.example
+
+# Logs & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+.idea/

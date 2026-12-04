@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+MSG_FILE="$1"
+case "$MSG_FILE" in
+  /*|[A-Za-z]:*) ;;
+  *) MSG_FILE="$(pwd)/$MSG_FILE" ;;
+esac
+cd frontend && npx --no -- commitlint --edit "$MSG_FILE"

@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Chunks initiaux (index + vendors)",
+    "path": [
+      "dist/assets/index-*.js",
+      "dist/assets/react-vendor-*.js",
+      "dist/assets/data-vendor-*.js",
+      "dist/assets/ui-vendor-*.js",
+      "dist/assets/vendor-*.js"
+    ],
+    "limit": "200 kB",
+    "gzip": true
+  }
+]

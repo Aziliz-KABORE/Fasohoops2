@@ -1,0 +1,124 @@
+name: CI — FasoHoops API
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/**'
+
+env:
+  JAVA_VERSION: '21'
+  JAVA_DISTRIBUTION: 'temurin'
+
+jobs:
+
+  # ================================================================
+  # Job 1 : Build et tests
+  # ================================================================
+  build-and-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+          cache: maven
+
+      # Testcontainers a besoin de Docker (disponible sur ubuntu-latest)
+      - name: Verify Docker is available
+        run: docker info
+
+      - name: Build and test
+        working-directory: backend
+        run: ./mvnw -B clean verify
+        env:
+          SPRING_PROFILES_ACTIVE: test
+
+      - name: Upload JaCoCo coverage report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jacoco-report
+          path: backend/target/site/jacoco/
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: backend/target/surefire-reports/
+
+  # ================================================================
+  # Job 2 : Analyse des dépendances (OWASP)
+  # Exécuté séparément — ne bloque pas le merge en étape 0
+  # ================================================================
+  dependency-check:
+    name: OWASP Dependency Check
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+          cache: maven
+
+      - name: Run OWASP Dependency Check
+        working-directory: backend
+        run: ./mvnw -B org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=9
+        continue-on-error: true  # Informatif en étape 0 — passera en bloquant à l'étape 13
+
+      - name: Upload dependency check report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-check-report
+          path: backend/target/dependency-check-report.html
+
+  # ================================================================
+  # Job 3 : Scan d'image Docker (Trivy)
+  # ================================================================
+  docker-scan:
+    name: Docker Build & Trivy Scan
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build-and-test
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        working-directory: backend
+        run: docker build -t fasohoops-api:${{ github.sha }} .
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: fasohoops-api:${{ github.sha }}
+          format: 'table'
+          exit-code: '0'   # Informatif en étape 0 — passera en bloquant à l'étape 13
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
+
+# ================================================================
+# Dependabot — défini dans .github/dependabot.yml (voir README)
+# ================================================================
+

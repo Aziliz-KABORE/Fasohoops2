@@ -1,0 +1,65 @@
+# =========================================================
+# .gitignore — FasoHoops.BF (racine du dépôt)
+# Java / Maven / Spring Boot / Docker / IDE / OS
+# =========================================================
+
+# ---- Maven ----
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# ---- Secrets et config locale ----
+.env
+*.env.local
+*.env.production
+!.env.example
+
+# ---- Logs ----
+*.log
+logs/
+
+# ---- IDE — IntelliJ IDEA ----
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+# ---- IDE — VS Code ----
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# ---- IDE — Eclipse ----
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+# ---- Système d'exploitation ----
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# ---- Docker ----
+.dockerignore
+
+# ---- JaCoCo (rapport de couverture) ----
+# Généré dans target/ — déjà couvert par target/
+
+# ---- Testcontainers ----
+# Aucun fichier généré hors target/
+
+# ---- Notes IA (jamais dans le dépôt) ----
+# Géré via .git/info/exclude — ne pas dupliquer ici
+

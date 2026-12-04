@@ -1,0 +1,32 @@
+# Profil DEV — base de données locale via Docker Compose
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:fasohoops_dev}
+    username: ${DB_USERNAME:fasohoops}
+    password: ${DB_PASSWORD:fasohoops}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+
+  jpa:
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+# Actuator complet en dev
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    bf.fasohoops: DEBUG
+    org.springframework.security: DEBUG
+    org.flywaydb: DEBUG
+
