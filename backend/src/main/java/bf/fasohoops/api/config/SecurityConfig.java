@@ -17,7 +17,7 @@ import org.springframework.security.web.SecurityFilterChain;
  *
  * <p>Cette configuration est intentionnellement minimale :
  * <ul>
- *   <li>Aucune logique JWT (implémentée à l'étape 1)</li>
+ *   <li>Aucune logique JWT (à implémenter avec le flux d'identité)</li>
  *   <li>CSRF désactivé — TODO étape 1 : activer la protection CSRF pour les cookies</li>
  *   <li>Session stateless — API REST pure, pas de session HTTP</li>
  *   <li>Actuator {@code /health} et OpenAPI ouverts ; tout le reste requiert une auth</li>
@@ -44,7 +44,6 @@ public class SecurityConfig {
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html",
-            "/api/v1/auth/**",    // Prévu pour l'étape 1
     };
 
     @Bean
@@ -66,6 +65,12 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()  // pré-vols CORS
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        // Seuls login et inscription sont publics. Les routes auth ajoutées
+                        // ultérieurement (me, refresh, logout, validations) restent protégées
+                        // tant qu'une règle explicite ne les autorise pas.
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/auth/register",
+                                "/api/v1/auth/login").permitAll()
                         .anyRequest().authenticated()
                 )
 

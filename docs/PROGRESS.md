@@ -6,9 +6,9 @@ Légende : `✅` critères vérifiés · `🟡` prototype ou travail local à in
 
 | Étape | Libellé | Statut | État observé |
 | --- | --- | --- | --- |
-| 0 | Reprise et vérité du dépôt | 🔄 | Feuille de route écrite ; CI adaptée à `dev` ; build JAR réussi ; tests d'intégration et protection GitHub restent à vérifier. |
+| 0 | Reprise et vérité du dépôt | 🔄 | Feuille de route et CI préparées ; commits `9637a8a`, `f2def81`, `68b5d20` et `85f5fc9` poussés sur `docs/product-decisions` ; PR et protection GitHub de `dev` restent à vérifier. |
 | 1 | Décisions produit et contrat | 🔄 | PWA, confidentialité des mineurs, contrat CinetPay, erreurs RFC 9457 et glossaire alignés ; périmètre MVP et critères FEBBA restent à valider. |
-| 2 | Backend sécurité et identité | ⏳ | Fondations seulement ; aucun flux JWT/métier implémenté. |
+| 2 | Backend sécurité et identité | 🔄 | Politique d'accès resserrée : seuls POST register/login sont publics ; Actuator dev limité à health/info ; 2 tests de sécurité ciblés passent. Aucun flux d'identité/JWT métier n'est encore implémenté. |
 | 3 | Verticale joueurs full stack | 🟡 | Annuaire et fiches frontend avec mocks ; API métier absente. |
 | 4 | Recrutement et rôles | 🟡 | Inscription et tableau club en prototype ; la publication est locale. |
 | 5 | Consentement, messagerie, événements | ⏳ | Non implémentés. |
@@ -32,7 +32,7 @@ Légende : `✅` critères vérifiés · `🟡` prototype ou travail local à in
 | `mvnw.cmd -B -Dtest=ApiErrorContractTest test` | ✅ 1 test unitaire réussi ; le JSON utilise `detail` et ne sérialise aucune valeur rejetée. |
 | `mvnw.cmd -B clean package -DskipTests` (backend) | ✅ Build du JAR Spring Boot réussi ; compilation des sources principales et de test réussie. Les tests sont explicitement ignorés dans cette commande. |
 | `npm audit` (frontend) | ✅ 0 vulnérabilité après migration de React Router 6 → 7.18.7 et Zod 3 → 4.6.7 (résolveur 5.2.2). |
-| Accès distant GitHub | ⛔ `gh` détient un token invalide ; push/règles de branche non vérifiés. |
+| GitHub | 🟡 Push de `docs/product-decisions` réussi ; `gh auth status` signale un token invalide ; règles de protection `dev` et PR non vérifiées. |
 
 ## Écarts documentaires à traiter
 
@@ -47,4 +47,11 @@ Légende : `✅` critères vérifiés · `🟡` prototype ou travail local à in
 
 Terminer les décisions de l'étape 1 avec le responsable produit/FEBBA ; faire démarrer le service Docker pour réussir les tests d'intégration ; valider la CI GitHub et protéger `dev`. La progression reste basée sur des sorties réelles, pas sur l'intention d'architecture.
 
-\n
+
+
+## Mise à jour sécurité — 2026-12-04
+
+- `SecurityConfigTest` : 2 tests réussis ; `POST /api/v1/auth/register` et `/login` sont publics, tandis que `/me`, `/refresh` et `/logout` sont refusés sans authentification.
+- Le profil `dev` n'expose plus tous les endpoints Actuator et ne révèle plus systématiquement les détails du healthcheck.
+- `npm ci` reste instable dans `frontend/node_modules` sous OneDrive (`ENOTEMPTY`) ; les derniers contrôles frontend ne sont donc pas reproductibles dans cet état. Les résultats du 2026-12-04 plus haut précèdent cette réinstallation.
+- Le jeton `gh` est invalide, mais le push Git a réussi avec les identifiants configurés pour le remote. La règle GitHub `dev` et l'ouverture d'une PR restent à vérifier.

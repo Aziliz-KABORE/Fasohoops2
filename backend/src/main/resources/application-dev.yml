@@ -14,15 +14,15 @@ spring:
       hibernate:
         format_sql: true
 
-# Actuator complet en dev
+# Exposer uniquement les endpoints d'observabilité nécessaires en développement.
 management:
   endpoints:
     web:
       exposure:
-        include: "*"
+        include: health,info
   endpoint:
     health:
-      show-details: always
+      show-details: when-authorized
 
 logging:
   level:
