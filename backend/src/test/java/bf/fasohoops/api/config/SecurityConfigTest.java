@@ -43,9 +43,11 @@ class SecurityConfigTest {
     void sensitiveAuthRoutesUseTheExpectedCredential() throws Exception {
         mockMvc.perform(get("/api/v1/auth/me"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/v1/auth/refresh").with(csrf()))
+        mockMvc.perform(post("/api/v1/auth/refresh").with(csrf())
+                        .header(HttpHeaders.ORIGIN, "http://localhost:3000"))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(post("/api/v1/auth/logout").with(csrf()))
+        mockMvc.perform(post("/api/v1/auth/logout").with(csrf())
+                        .header(HttpHeaders.ORIGIN, "http://localhost:3000"))
                 .andExpect(status().isForbidden());
     }
 
@@ -54,7 +56,24 @@ class SecurityConfigTest {
     void publicMutationRequiresCsrfToken() throws Exception {
         mockMvc.perform(post("/api/v1/auth/login"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/v1/auth/refresh"))
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .header(HttpHeaders.ORIGIN, "http://localhost:3000"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Cookie auth routes reject a missing Origin")
+    void cookieAuthRouteRejectsMissingOrigin() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/refresh").with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ORIGIN_NOT_ALLOWED"));
+    }
+
+    @Test
+    @DisplayName("CORS rejects an unconfigured Origin")
+    void corsRejectsUnconfiguredOrigin() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/refresh").with(csrf())
+                        .header(HttpHeaders.ORIGIN, "https://attacker.example"))
                 .andExpect(status().isForbidden());
     }
 

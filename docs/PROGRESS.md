@@ -8,7 +8,7 @@ Légende : `✅` critères vérifiés · `🟡` prototype ou travail local à in
 | --- | --- | --- | --- |
 | 0 | Reprise et vérité du dépôt | 🔄 | Feuille de route et CI préparées ; commits `9637a8a`, `f2def81`, `68b5d20`, `85f5fc9` et `d974b7c` poussés sur `docs/product-decisions` ; PR et protection GitHub de `dev` restent à vérifier. |
 | 1 | Décisions produit et contrat | 🔄 | PWA, confidentialité des mineurs, contrat CinetPay, erreurs RFC 9457 et glossaire alignés ; périmètre MVP et critères FEBBA restent à valider. |
-| 2 | Backend sécurité et identité | 🔄 | Accès resserré, Actuator dev limité et protection CSRF active ; 5 tests ciblés passent. Flux d'identité/JWT et persistance utilisateur restent à implémenter. |
+| 2 | Backend sécurité et identité | 🔄 | Accès resserré, Actuator dev limité et protections CSRF et Origin actives sur refresh/logout ; 7 tests ciblés passent. Flux d'identité/JWT et persistance utilisateur restent à implémenter. |
 | 3 | Verticale joueurs full stack | 🟡 | Annuaire et fiches frontend avec mocks ; API métier absente. |
 | 4 | Recrutement et rôles | 🟡 | Inscription et tableau club en prototype ; la publication est locale. |
 | 5 | Consentement, messagerie, événements | ⏳ | Non implémentés. |
@@ -51,7 +51,7 @@ Terminer les décisions de l'étape 1 avec le responsable produit/FEBBA ; faire 
 
 ## Mise à jour sécurité — 2026-12-04
 
-- `SecurityConfigTest` : 5 tests réussis ; inscription/connexion sont publiques ; refresh exige le cookie et CSRF, identité/logout restent authentifiés, et les mutations sans token sont refusées.
+- `SecurityConfigTest` : 7 tests réussis ; inscription/connexion sont publiques ; refresh exige le cookie et CSRF, identité/logout restent authentifiés, et les mutations sans token sont refusées.
 - Le profil `dev` n'expose plus tous les endpoints Actuator et ne révèle plus systématiquement les détails du healthcheck.
 - `npm ci` a échoué une fois avec `ENOTEMPTY` sous OneDrive ; `npm install` a restauré les dépendances et les vérifications frontend isolées passent de nouveau.
 - Le jeton `gh` est invalide, mais le push Git a réussi avec les identifiants configurés pour le remote. La règle GitHub `dev` et l'ouverture d'une PR restent à vérifier.
@@ -60,6 +60,6 @@ Terminer les décisions de l'étape 1 avec le responsable produit/FEBBA ; faire 
 
 - `GET /api/v1/auth/csrf` émet un cookie `XSRF-TOKEN` avec `SameSite=Strict` ; il est `Secure` en profil production.
 - Le frontend demande ce token avant le refresh de session et Axios envoie `X-XSRF-TOKEN` sur les mutations ; CORS autorise cet en-tête.
-- `SecurityConfigTest` : 5 tests passent, dont le bootstrap du cookie, le refus des mutations sans token et le pré-vol CORS depuis Vite avec `X-XSRF-TOKEN`.
+- `SecurityConfigTest` : 7 tests passent, couvrant le cookie, CSRF, Origin exact sur refresh/logout et le pré-vol CORS depuis Vite avec `X-XSRF-TOKEN`.
 - Frontend après restauration : typecheck, 12 tests et build passent ; bundle 160,96 kB gzip sous la limite de 200 kB ; audit npm : 0 vulnérabilité ; lint : 0 erreur et 3 avertissements.
-- La validation stricte d'Origin sur refresh/logout et l'authentification métier réelle restent à implémenter.
+- Les protections CSRF/Origin sont en place ; l'authentification métier/JWT, les comptes et la persistance des refresh tokens restent à implémenter.

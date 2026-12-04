@@ -10,6 +10,8 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -38,13 +40,18 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                                    CorsConfig corsConfig) throws Exception {
+                                                    CorsConfig corsConfig,
+                                                    ObjectMapper objectMapper) throws Exception {
         http
                 // Les routes POST restent protégées contre le CSRF, y compris login/register.
                 // Le frontend initialise le cookie via GET /api/v1/auth/csrf.
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokenRepository())
                         .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
+
+                // Cookie credentials are accepted only from the configured browser origins.
+                .addFilterBefore(new CookieAuthOriginFilter(corsConfig.allowedOrigins(), objectMapper),
+                        CsrfFilter.class)
 
                 // Session : sans état — pas de session HTTP côté serveur
                 .sessionManagement(session ->
