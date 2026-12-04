@@ -6,7 +6,7 @@ Légende : `✅` critères vérifiés · `🟡` prototype ou travail local à in
 
 | Étape | Libellé | Statut | État observé |
 | --- | --- | --- | --- |
-| 0 | Reprise et vérité du dépôt | 🔄 | Feuille de route écrite ; erreur de compilation corrigée ; exécution Maven bloquée par l'accès TLS à Central ; CI mise à jour ; protection GitHub à vérifier. |
+| 0 | Reprise et vérité du dépôt | 🔄 | Feuille de route écrite ; compilation de test corrigée ; JaCoCo mis à niveau pour le JDK local ; Docker daemon et protection GitHub restent à vérifier. |
 | 1 | Décisions produit et contrat | ⏳ | MVP, PWA, rôles, données mineurs et paiement à arbitrer. |
 | 2 | Backend sécurité et identité | ⏳ | Fondations seulement ; aucun flux JWT/métier implémenté. |
 | 3 | Verticale joueurs full stack | 🟡 | Annuaire et fiches frontend avec mocks ; API métier absente. |
@@ -28,7 +28,8 @@ Légende : `✅` critères vérifiés · `🟡` prototype ou travail local à in
 | `npm.cmd run size` | ✅ 142,06 kB gzip, limite 200 kB. |
 | `npm.cmd run build:e2e` | 🟡 Réussi ; chunk E2E de 539 kB avec avertissement de taille. |
 | `npm.cmd run test:e2e -- --list` | ⛔ Aucun test E2E trouvé. |
-| `mvnw.cmd -B clean verify` (backend) | ⛔ Compilation main et test réussie après correction de l'import `ServiceConnection` ; Surefire ne peut pas télécharger `junit-platform-launcher` à cause du certificat TLS de Maven Central. Tests backend non exécutés. |
+| `mvnw.cmd -B clean verify` (backend) | ⛔ Compilation main/tests réussie ; les 3 tests d'intégration échouent car le service Docker est arrêté/inaccessible. JaCoCo est passé de 0.8.12 à 0.8.16 pour prendre en charge le JDK 25 local. |
+| `mvnw.cmd -B clean package -DskipTests` (backend) | ✅ Build du JAR Spring Boot réussi ; compilation des sources principales et de test réussie. Les tests sont explicitement ignorés dans cette commande. |
 | `npm audit --omit=dev` | ⛔ Non conclu : erreur de certificat TLS vers le registre npm, même après tentative réseau autorisée. |
 | Accès distant GitHub | ⛔ `gh` détient un token invalide ; push/règles de branche non vérifiés. |
 
@@ -41,6 +42,6 @@ Légende : `✅` critères vérifiés · `🟡` prototype ou travail local à in
 
 ## Prochaine action
 
-Terminer l'étape 0 de la feuille de route : rendre le téléchargement Maven reproductible avec une chaîne de certificats valide, valider la CI dans GitHub, vérifier la règle de protection de `dev`, puis clôturer l'étape. La progression doit rester basée sur des sorties réelles, pas sur l'intention d'architecture.
+Terminer l'étape 0 de la feuille de route : faire démarrer le service Docker pour réussir les tests d'intégration, valider la CI dans GitHub, vérifier la règle de protection de `dev`, puis clôturer l'étape. La progression doit rester basée sur des sorties réelles, pas sur l'intention d'architecture.
 
 \n
