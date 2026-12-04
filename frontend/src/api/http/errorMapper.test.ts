@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mapToAppError } from './errorMapper';
 
 describe('mapToAppError', () => {
-  it('traduit une erreur RFC 7807 422 avec violations', () => {
+  it('traduit une erreur RFC 9457 422 avec violations', () => {
     const err = new AxiosError('Validation', 'ERR_BAD_REQUEST', undefined, undefined, {
       status: 422,
       statusText: 'Unprocessable Entity',
@@ -12,7 +12,7 @@ describe('mapToAppError', () => {
       data: {
         status: 422,
         code: 'VALIDATION_FAILED',
-        message: 'Champs invalides',
+        detail: 'Champs invalides',
         violations: [{ field: 'email', message: 'Format invalide' }],
       },
     });
@@ -29,7 +29,7 @@ describe('mapToAppError', () => {
       statusText: 'Internal Server Error',
       headers: new AxiosHeaders(),
       config: { headers: new AxiosHeaders() },
-      data: { status: 500, code: 'INTERNAL_ERROR', message: 'SQL Exception...' },
+      data: { status: 500, code: 'INTERNAL_ERROR', detail: 'SQL Exception...' },
     });
 
     const mapped = mapToAppError(err);

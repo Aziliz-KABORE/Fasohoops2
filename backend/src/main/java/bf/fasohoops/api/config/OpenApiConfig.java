@@ -57,7 +57,7 @@ public class OpenApiConfig {
                         ### Contrat d'API
                         - Préfixe : `/api/v1`
                         - JSON `camelCase`, dates ISO-8601 UTC
-                        - Erreurs RFC 7807 (`application/problem+json`)
+                        - Erreurs Problem Details RFC 9457 (`application/problem+json`)
                         - Pagination : `{ content, page, size, totalElements, totalPages }`
 
                         ### Authentification

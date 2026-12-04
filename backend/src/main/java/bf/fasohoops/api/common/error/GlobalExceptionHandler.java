@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 
 /**
- * Gestionnaire global des exceptions — traduit toutes les erreurs en RFC 7807.
+ * Gestionnaire global des exceptions — traduit toutes les erreurs en RFC 9457.
  *
  * <p>Règles :
  * <ul>
@@ -46,7 +46,7 @@ public class GlobalExceptionHandler {
         List<ApiValidationError> violations = ex.getBindingResult().getAllErrors().stream()
                 .map(error -> {
                     if (error instanceof FieldError fe) {
-                        return ApiValidationError.of(fe.getField(), fe.getRejectedValue(), fe.getDefaultMessage());
+                        return ApiValidationError.of(fe.getField(), fe.getDefaultMessage());
                     }
                     return ApiValidationError.of(error.getObjectName(), error.getDefaultMessage());
                 })
@@ -57,7 +57,7 @@ public class GlobalExceptionHandler {
                 .title("Données invalides")
                 .status(HttpStatus.BAD_REQUEST.value())
                 .code("VALIDATION_FAILED")
-                .message("Un ou plusieurs champs sont invalides.")
+                .detail("Un ou plusieurs champs sont invalides.")
                 .instance(request.getRequestURI())
                 .violations(violations)
                 .build();
@@ -81,7 +81,7 @@ public class GlobalExceptionHandler {
                 .title("Non authentifié")
                 .status(HttpStatus.UNAUTHORIZED.value())
                 .code("UNAUTHORIZED")
-                .message("Authentification requise.")
+                .detail("Authentification requise.")
                 .instance(request.getRequestURI())
                 .build();
 
@@ -104,7 +104,7 @@ public class GlobalExceptionHandler {
                 .title("Accès refusé")
                 .status(HttpStatus.FORBIDDEN.value())
                 .code("ACCESS_DENIED")
-                .message("Vous n'avez pas les droits pour accéder à cette ressource.")
+                .detail("Vous n'avez pas les droits pour accéder à cette ressource.")
                 .instance(request.getRequestURI())
                 .build();
 
@@ -125,7 +125,7 @@ public class GlobalExceptionHandler {
                 .title("Ressource introuvable")
                 .status(HttpStatus.NOT_FOUND.value())
                 .code("NOT_FOUND")
-                .message("La ressource demandée est introuvable.")
+                .detail("La ressource demandée est introuvable.")
                 .instance(request.getRequestURI())
                 .build();
 
@@ -150,7 +150,7 @@ public class GlobalExceptionHandler {
                 .title("Erreur interne")
                 .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
                 .code("INTERNAL_ERROR")
-                .message("Une erreur interne s'est produite. Veuillez réessayer.")
+                .detail("Une erreur interne s'est produite. Veuillez réessayer.")
                 .instance(request.getRequestURI())
                 .build();
 

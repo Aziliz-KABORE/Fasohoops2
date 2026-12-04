@@ -7,7 +7,7 @@ function isApiError(payload: unknown): payload is ApiError {
     return false;
   }
   const candidate = payload as Partial<ApiError>;
-  return typeof candidate.code === 'string' && typeof candidate.message === 'string';
+  return typeof candidate.code === 'string';
 }
 
 export function mapToAppError(error: unknown): AppError {
@@ -60,7 +60,7 @@ export function mapToAppError(error: unknown): AppError {
         kind: 'FORBIDDEN',
         status,
         code: apiErr?.code ?? 'ACCESS_DENIED',
-        message: apiErr?.message ?? fr.errors.forbidden,
+        message: apiErr?.detail ?? apiErr?.title ?? fr.errors.forbidden,
         fieldErrors,
       };
     }
@@ -70,7 +70,7 @@ export function mapToAppError(error: unknown): AppError {
         kind: 'NOT_FOUND',
         status,
         code: apiErr?.code ?? 'NOT_FOUND',
-        message: apiErr?.message ?? fr.errors.notFound,
+        message: apiErr?.detail ?? apiErr?.title ?? fr.errors.notFound,
         fieldErrors,
       };
     }
@@ -80,7 +80,7 @@ export function mapToAppError(error: unknown): AppError {
         kind: 'VALIDATION',
         status,
         code: apiErr?.code ?? 'VALIDATION_FAILED',
-        message: apiErr?.message ?? fr.errors.validation,
+        message: apiErr?.detail ?? apiErr?.title ?? fr.errors.validation,
         fieldErrors,
       };
     }

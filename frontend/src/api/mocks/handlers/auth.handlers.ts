@@ -12,7 +12,7 @@ export const authHandlers = [
         {
           status: 401,
           code: 'INVALID_CREDENTIALS',
-          message: 'Email ou mot de passe incorrect.',
+          detail: 'Email ou mot de passe incorrect.',
         },
         { status: 401 },
       );
@@ -29,7 +29,7 @@ export const authHandlers = [
       {
         status: 401,
         code: 'NO_REFRESH_COOKIE',
-        message: 'Session expirée.',
+        detail: 'Session expirée.',
       },
       { status: 401 },
     );

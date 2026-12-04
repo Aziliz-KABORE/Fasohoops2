@@ -6,8 +6,8 @@ Légende : `✅` critères vérifiés · `🟡` prototype ou travail local à in
 
 | Étape | Libellé | Statut | État observé |
 | --- | --- | --- | --- |
-| 0 | Reprise et vérité du dépôt | 🔄 | Feuille de route écrite ; compilation de test corrigée ; JaCoCo mis à niveau pour le JDK local ; Docker daemon et protection GitHub restent à vérifier. |
-| 1 | Décisions produit et contrat | ⏳ | MVP, PWA, rôles, données mineurs et paiement à arbitrer. |
+| 0 | Reprise et vérité du dépôt | 🔄 | Feuille de route écrite ; CI adaptée à `dev` ; build JAR réussi ; tests d'intégration et protection GitHub restent à vérifier. |
+| 1 | Décisions produit et contrat | 🔄 | PWA, confidentialité des mineurs, contrat CinetPay, erreurs RFC 9457 et glossaire alignés ; périmètre MVP et critères FEBBA restent à valider. |
 | 2 | Backend sécurité et identité | ⏳ | Fondations seulement ; aucun flux JWT/métier implémenté. |
 | 3 | Verticale joueurs full stack | 🟡 | Annuaire et fiches frontend avec mocks ; API métier absente. |
 | 4 | Recrutement et rôles | 🟡 | Inscription et tableau club en prototype ; la publication est locale. |
@@ -23,25 +23,28 @@ Légende : `✅` critères vérifiés · `🟡` prototype ou travail local à in
 | --- | --- |
 | `npm.cmd run typecheck` (frontend) | ✅ Réussi. |
 | `npm.cmd run lint` (frontend) | 🟡 0 erreur, 3 avertissements (Fast Refresh et `watch()` React Hook Form). |
-| `npm.cmd run test` (frontend) | ✅ 6 fichiers, 9 tests réussis. |
+| `npm.cmd run test` (frontend) | ✅ 7 fichiers, 12 tests réussis. |
 | `npm.cmd run build` (frontend) | ✅ Réussi ; worker MSW absent du build de production. |
-| `npm.cmd run size` | ✅ 142,06 kB gzip, limite 200 kB. |
+| `npm.cmd run size` | ✅ 160,94 kB gzip, limite 200 kB. |
 | `npm.cmd run build:e2e` | 🟡 Réussi ; chunk E2E de 539 kB avec avertissement de taille. |
 | `npm.cmd run test:e2e -- --list` | ⛔ Aucun test E2E trouvé. |
-| `mvnw.cmd -B clean verify` (backend) | ⛔ Compilation main/tests réussie ; les 3 tests d'intégration échouent car le service Docker est arrêté/inaccessible. JaCoCo est passé de 0.8.12 à 0.8.16 pour prendre en charge le JDK 25 local. |
+| `mvnw.cmd -B clean verify` (backend) | ⛔ Compilation main/tests réussie ; les 3 tests d'intégration échouent car le service Docker est arrêté/inaccessible. JaCoCo 0.8.16 fonctionne avec le JDK 25 local. |
+| `mvnw.cmd -B -Dtest=ApiErrorContractTest test` | ✅ 1 test unitaire réussi ; le JSON utilise `detail` et ne sérialise aucune valeur rejetée. |
 | `mvnw.cmd -B clean package -DskipTests` (backend) | ✅ Build du JAR Spring Boot réussi ; compilation des sources principales et de test réussie. Les tests sont explicitement ignorés dans cette commande. |
-| `npm audit --omit=dev` | ⛔ Non conclu : erreur de certificat TLS vers le registre npm, même après tentative réseau autorisée. |
+| `npm audit` (frontend) | ✅ 0 vulnérabilité après migration de React Router 6 → 7.18.7 et Zod 3 → 4.6.7 (résolveur 5.2.2). |
 | Accès distant GitHub | ⛔ `gh` détient un token invalide ; push/règles de branche non vérifiés. |
 
 ## Écarts documentaires à traiter
 
-- Le cahier des charges prévoit une PWA pour l'usage mobile/hors ligne ; l'architecture indique « pas de PWA ».
+- Le cahier des charges prévoit une PWA ; l'architecture est maintenant alignée, mais l'implémentation du service worker/cache sûr reste à faire.
+- Les sections §2.1 et §5.6 du cahier des charges diffèrent sur paiement/statistiques ; arbitrage produit encore requis.
 - Le cahier des charges inclut de nombreux modules absents ; le frontend actuel utilise des données simulées.
 - Les exigences backend doivent être autorisées à évoluer avec les fonctionnalités full stack, les contrats `PLAN` devenant `VERIFIED` après tests d'intégration.
 - Les branches configurées dans l'ancien workflow ne correspondent pas à la branche réelle `dev` et le frontend n'y est pas vérifié.
+- La charte graphique demande Poppins/Inter, tandis que le prototype utilise Instrument Serif/Plus Jakarta Sans ; à harmoniser avant validation visuelle.
 
 ## Prochaine action
 
-Terminer l'étape 0 de la feuille de route : faire démarrer le service Docker pour réussir les tests d'intégration, valider la CI dans GitHub, vérifier la règle de protection de `dev`, puis clôturer l'étape. La progression doit rester basée sur des sorties réelles, pas sur l'intention d'architecture.
+Terminer les décisions de l'étape 1 avec le responsable produit/FEBBA ; faire démarrer le service Docker pour réussir les tests d'intégration ; valider la CI GitHub et protéger `dev`. La progression reste basée sur des sorties réelles, pas sur l'intention d'architecture.
 
 \n

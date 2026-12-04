@@ -58,13 +58,14 @@ Application disponible sur `http://localhost:3000` (proxy `/api` -> `http://loca
 | [`docs/PROGRESS.md`](docs/PROGRESS.md) | Au début de chaque session pour connaître l'état exact, les blocages et la prochaine action. |
 | [`docs/frontend-architecture.md`](docs/frontend-architecture.md) | Avant de créer un module, une route, un composant UI ou une règle de sécurité front. |
 | [`docs/backend-requirements.md`](docs/backend-requirements.md) | Avant de modifier `src/api/contract/` ou d'implémenter un contrôleur Spring Boot côté backend. |
+| [`docs/product-decisions.md`](docs/product-decisions.md) | Pour le vocabulaire, les règles de visibilité, les décisions de travail et les arbitrages MVP à valider. |
 | [`docs/Cahier des charges — FasoHoops.BF.md`](docs/Cahier%20des%20charges%20—%20FasoHoops.BF.md) | Pour vérifier une règle métier produit, un rôle ou un cas d'usage FEBBA. |
 
 ## Conventions
 
 - **Commits** : Conventional Commits (`feat(players): ...`, `chore(frontend): ...`, `docs: ...`), validés par `commitlint`.
 - **Branches** : `main` protégée, développement par étape avec tag `step-N` après validation.
-- **Contrat API** : préfixe `/api/v1`, erreurs RFC 7807 (`ApiError`), pagination `PageResponse`.
+- **Contrat API** : préfixe `/api/v1`, erreurs RFC 9457 (`ApiError`), pagination `PageResponse`.
 
 ## Problèmes fréquents
 

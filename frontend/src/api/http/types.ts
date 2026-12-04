@@ -1,6 +1,5 @@
 export interface ApiValidationError {
   field: string;
-  rejectedValue?: unknown;
   message: string;
 }
 
@@ -9,7 +8,7 @@ export interface ApiError {
   title?: string;
   status: number;
   code: string;
-  message: string;
+  detail?: string;
   instance?: string;
   timestamp?: string;
   violations?: ApiValidationError[];

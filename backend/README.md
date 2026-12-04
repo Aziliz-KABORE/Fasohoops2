@@ -94,7 +94,7 @@ backend/
 ├── src/main/java/bf/fasohoops/api/
 │   ├── FasohoopsApiApplication.java   # Point d'entrée
 │   ├── common/
-│   │   ├── error/                     # RFC 7807 — format d'erreur uniforme
+│   │   ├── error/                     # RFC 9457 — format d'erreur uniforme
 │   │   └── pagination/                # PageResponse<T>
 │   ├── config/
 │   │   ├── SecurityConfig.java        # Spring Security (JWT à l'étape 1)
@@ -154,7 +154,7 @@ backend/
 
 - **Préfixe :** `/api/v1`
 - **Format :** JSON `camelCase`, dates ISO-8601 UTC
-- **Erreurs :** RFC 7807 (`application/problem+json`) avec champ `code` stable
+- **Erreurs :** RFC 9457 (`application/problem+json`) avec champ d'extension `code` stable
 - **Pagination :** `{ content, page, size, totalElements, totalPages }`
 - **Auth :** `Authorization: Bearer <token>` + cookie refresh `HttpOnly/Secure`
 - **Frontend config :** `credentials: include` dans toutes les requêtes

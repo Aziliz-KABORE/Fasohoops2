@@ -29,7 +29,7 @@ export default function LoginPage() {
     try {
       const data = await loginApi(values);
       setSession(data.accessToken, data.user);
-      navigate(getHomeRouteForRole(data.user.role), { replace: true });
+      await navigate(getHomeRouteForRole(data.user.role), { replace: true });
     } catch (err) {
       setServerError(mapToAppError(err).message);
     }

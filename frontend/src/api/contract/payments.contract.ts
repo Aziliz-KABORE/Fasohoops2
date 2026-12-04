@@ -1,7 +1,7 @@
 /**
  * @status PLAN
  */
-export type PaymentProvider = 'ORANGE_MONEY' | 'MOOV_MONEY' | 'LIGDICASH' | 'CINETPAY';
+export type PaymentProvider = 'CINETPAY';
 export type PaymentStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'EXPIRED';
 
 export interface SubscriptionPlan {
@@ -16,7 +16,6 @@ export interface PaymentInitiationRequest {
   planId: string;
   provider: PaymentProvider;
   phoneNumber: string;
-  otpCode?: string;
 }
 
 export interface PaymentInitiationResponse {
@@ -36,7 +35,6 @@ export interface PaymentStatusResponse {
 export const PAYMENT_ENDPOINTS = {
   plans: '/subscriptions/plans',
   initiate: '/payments/initiate',
-  confirmOtp: '/payments/confirm-otp',
   status: (txId: string) => `/payments/${txId}/status`,
   receipt: (txId: string) => `/payments/${txId}/receipt`,
 } as const;
