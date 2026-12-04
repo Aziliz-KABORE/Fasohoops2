@@ -3,6 +3,13 @@ import { API_BASE, AUTH_ENDPOINTS, type LoginRequest } from '@/api/contract';
 import { mockUsers } from '../db';
 
 export const authHandlers = [
+  http.get(`${API_BASE}${AUTH_ENDPOINTS.csrf}`, () =>
+    HttpResponse.json(
+      { token: 'mock-csrf-token' },
+      { headers: { 'Set-Cookie': 'XSRF-TOKEN=mock-csrf-token; Path=/; SameSite=Strict' } },
+    ),
+  ),
+
   http.post(`${API_BASE}${AUTH_ENDPOINTS.login}`, async ({ request }) => {
     const body = (await request.json()) as LoginRequest;
     const found = mockUsers.find((u) => u.email === body.email);

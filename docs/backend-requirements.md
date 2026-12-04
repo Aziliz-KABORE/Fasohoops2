@@ -13,7 +13,7 @@ Ce document définit le contrat commun entre le frontend React et le backend Spr
 
 - **Access token** : JWT court (ex. 15 min) renvoyé dans le corps JSON du login/refresh, stocké uniquement en mémoire côté frontend, envoyé dans `Authorization: Bearer <token>`.
 - **Refresh token** : cookie `HttpOnly`, `Secure` (en prod/HTTPS), `Path=/api/v1/auth`, **`SameSite=Strict`** (recommandé : l'application étant servie sur la même origine via proxy Vite en dev et nginx en prod, `SameSite=Strict` protège contre le CSRF tout en restant compatible avec le retour de CinetPay car le refresh est déclenché en XHR après chargement de la page).
-- **CSRF** : pour les routes authentifiées par cookie (`/auth/refresh`, `/auth/logout`), valider `Origin` contre une liste d'origines exacte et utiliser une défense CSRF adaptée au déploiement. `SameSite` et un en-tête personnalisé sont des couches complémentaires, pas un remplacement du contrôle serveur.
+- **CSRF** : `GET /api/v1/auth/csrf` initialise le cookie `XSRF-TOKEN` (lisible par le frontend) ; le client renvoie sa valeur dans `X-XSRF-TOKEN` sur les mutations. Spring valide le token sur toutes les méthodes non idempotentes ; `SameSite` et CORS restent des couches complémentaires. Ajouter en plus la validation stricte d'`Origin` sur refresh/logout avant mise en production.
 - **CORS** : en dev et en prod le trafic passe par la même origine (proxy Vite `/api` ou reverse proxy nginx). Si un accès cross-origin reste activé, maintenir une liste blanche explicite dans `CorsConfig` avec `allowCredentials(true)` (jamais `*`).
 
 ## 3. Règles d'autorisation et protection des mineurs
@@ -30,6 +30,7 @@ Ce document définit le contrat commun entre le frontend React et le backend Spr
 
 | Domaine | Méthode & Chemin | Rôles | Remarques |
 |---|---|---|---|
+| Auth | `GET /api/v1/auth/csrf` | Public | Initialise le cookie CSRF avant les appels de mutation ; ne donne aucun accès métier |
 | Auth | `POST /api/v1/auth/register` | Public | 3 étapes regroupées ou payload unique + rôle |
 | Auth | `POST /api/v1/auth/login` | Public | Renvoie `accessToken` + `user` + pose cookie `refresh_token` |
 | Auth | `POST /api/v1/auth/refresh` | Cookie | Lit cookie `refresh_token`, rotation, renvoie `accessToken` + `user` |

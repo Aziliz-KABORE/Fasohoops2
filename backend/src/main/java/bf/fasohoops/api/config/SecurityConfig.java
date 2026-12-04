@@ -8,34 +8,24 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.beans.factory.annotation.Value;
 
 /**
- * Configuration Spring Security — Étape 0 (fondations).
- *
- * <p>Cette configuration est intentionnellement minimale :
- * <ul>
- *   <li>Aucune logique JWT (à implémenter avec le flux d'identité)</li>
- *   <li>CSRF désactivé — TODO étape 1 : activer la protection CSRF pour les cookies</li>
- *   <li>Session stateless — API REST pure, pas de session HTTP</li>
- *   <li>Actuator {@code /health} et OpenAPI ouverts ; tout le reste requiert une auth</li>
- * </ul>
- *
- * <p>Checklist sécurité étape 0 :
- * <ul>
- *   <li>✅ Pas de form login ni HTTP Basic</li>
- *   <li>✅ Session STATELESS</li>
- *   <li>✅ Actuator restreint (sauf /health)</li>
- *   <li>✅ CORS configuré via {@link CorsConfig}</li>
- *   <li>⚠️ CSRF désactivé — à activer pour les cookies en étape 1</li>
- * </ul>
+ * Stateless API security baseline with exact public routes and cookie-backed CSRF.
+ * The SPA obtains the CSRF cookie from GET /api/v1/auth/csrf before sending mutations.
  */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity(prePostEnabled = true)
 public class SecurityConfig {
+
+    @Value("${app.security.cookie.secure:false}")
+    private boolean secureCookies;
 
     /** Endpoints publics — aucune authentification requise. */
     private static final String[] PUBLIC_ENDPOINTS = {
@@ -50,9 +40,11 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                     CorsConfig corsConfig) throws Exception {
         http
-                // CSRF : désactivé pour l'API REST sans état
-                // TODO étape 1 : activer CSRF pour le cookie refresh token
-                .csrf(AbstractHttpConfigurer::disable)
+                // Les routes POST restent protégées contre le CSRF, y compris login/register.
+                // Le frontend initialise le cookie via GET /api/v1/auth/csrf.
+                .csrf(csrf -> csrf
+                        .csrfTokenRepository(csrfTokenRepository())
+                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
 
                 // Session : sans état — pas de session HTTP côté serveur
                 .sessionManagement(session ->
@@ -65,9 +57,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()  // pré-vols CORS
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
-                        // Seuls login et inscription sont publics. Les routes auth ajoutées
-                        // ultérieurement (me, refresh, logout, validations) restent protégées
-                        // tant qu'une règle explicite ne les autorise pas.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
+                        // Refresh is cookie-authenticated and remains protected by CSRF.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
+                        // Registration and login are public. Identity, logout and all other
+                        // auth routes require authenticated access.
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/login").permitAll()
@@ -82,6 +76,17 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable);
 
         return http.build();
+    }
+
+    @Bean
+    CsrfTokenRepository csrfTokenRepository() {
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setCookiePath("/");
+        repository.setCookieCustomizer(cookie -> cookie
+                .sameSite("Strict")
+                .secure(secureCookies)
+                .path("/"));
+        return repository;
     }
 
     /**

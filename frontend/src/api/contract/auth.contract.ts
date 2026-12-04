@@ -31,6 +31,7 @@ export interface RegisterRequest {
 }
 
 export const AUTH_ENDPOINTS = {
+  csrf: '/auth/csrf',
   register: '/auth/register',
   login: '/auth/login',
   refresh: '/auth/refresh',

@@ -6,12 +6,22 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.http.HttpHeaders;
+import jakarta.servlet.http.Cookie;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
-@WebMvcTest(controllers = SecurityProbeController.class)
+@WebMvcTest(controllers = {SecurityProbeController.class, CsrfController.class})
 @Import({SecurityConfig.class, CorsConfig.class})
 @DisplayName("SecurityConfig public endpoint policy")
 class SecurityConfigTest {
@@ -22,20 +32,60 @@ class SecurityConfigTest {
     @Test
     @DisplayName("Only registration and login are public auth routes")
     void onlyRegistrationAndLoginArePublic() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/register"))
+        mockMvc.perform(post("/api/v1/auth/register").with(csrf()))
                 .andExpect(status().isNoContent());
-        mockMvc.perform(post("/api/v1/auth/login"))
+        mockMvc.perform(post("/api/v1/auth/login").with(csrf()))
                 .andExpect(status().isNoContent());
     }
 
     @Test
-    @DisplayName("Identity, refresh, and logout routes require authentication")
-    void sensitiveAuthRoutesAreNotPublic() throws Exception {
+    @DisplayName("Identity and logout require bearer authentication; refresh uses CSRF-protected cookie auth")
+    void sensitiveAuthRoutesUseTheExpectedCredential() throws Exception {
         mockMvc.perform(get("/api/v1/auth/me"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/auth/refresh").with(csrf()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/v1/auth/logout").with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("State-changing public auth routes still require a CSRF token")
+    void publicMutationRequiresCsrfToken() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/login"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/auth/refresh"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/v1/auth/logout"))
-                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("The CSRF bootstrap endpoint issues a token cookie")
+    void csrfBootstrapIssuesCookie() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/csrf"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE,
+                        org.hamcrest.Matchers.containsString("XSRF-TOKEN=")))
+                .andExpect(result -> {
+                    Cookie cookie = result.getResponse().getCookie("XSRF-TOKEN");
+                    assertNotNull(cookie);
+                    assertFalse(cookie.isHttpOnly());
+                    assertEquals("Strict", cookie.getAttribute("SameSite"));
+                });
+    }
+
+    @Test
+    @DisplayName("CORS allows the configured Vite origin and CSRF header")
+    void corsAllowsDevelopmentOriginAndCsrfHeader() throws Exception {
+        mockMvc.perform(options("/api/v1/auth/login")
+                        .header(HttpHeaders.ORIGIN, "http://localhost:3000")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS,
+                                "Content-Type, X-XSRF-TOKEN"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN,
+                        "http://localhost:3000"))
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS,
+                        org.hamcrest.Matchers.containsString("X-XSRF-TOKEN")));
     }
 }

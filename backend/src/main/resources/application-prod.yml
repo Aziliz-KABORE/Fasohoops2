@@ -44,3 +44,8 @@ logging:
     # Pas de donnée personnelle dans les logs
     console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
 
+app:
+  security:
+    cookie:
+      secure: ${COOKIE_SECURE:true}
+

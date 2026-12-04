@@ -58,7 +58,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let active = true;
     axiosClient
-      .post<{ accessToken: string; user: AuthUser }>(`${API_BASE}${AUTH_ENDPOINTS.refresh}`)
+      .get(`${API_BASE}${AUTH_ENDPOINTS.csrf}`)
+      .then(() =>
+        axiosClient.post<{ accessToken: string; user: AuthUser }>(
+          `${API_BASE}${AUTH_ENDPOINTS.refresh}`,
+        ),
+      )
       .then((res) => {
         if (active) {
           accessTokenRef.current = res.data.accessToken;
