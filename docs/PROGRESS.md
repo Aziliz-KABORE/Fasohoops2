@@ -47,6 +47,14 @@ Légende : `✅` critères vérifiés · `🟡` prototype ou travail local à in
 
 Terminer les décisions de l'étape 1 avec le responsable produit/FEBBA ; faire démarrer le service Docker pour réussir les tests d'intégration ; valider la CI GitHub et protéger `dev`. La progression reste basée sur des sorties réelles, pas sur l'intention d'architecture.
 
+## Mise à jour contrat API — 2026-12-04
+
+- Le contrat OpenAPI `postman/specs/fasohoops-auth.yaml` et la collection Postman v3 locale décrivent CSRF, inscription, connexion, refresh, déconnexion et identité.
+- La collection récupère le token CSRF au bootstrap et ne modélise pas le refresh token HttpOnly comme un en-tête API key.
+- Vérifications : lint Postman syntaxe OpenAPI sans rapport de gouvernance (CLI non connecté) ; lint collection v3 : 6 requêtes, 0 erreur, 0 avertissement ; `git diff --check` propre.
+- Le contrat est documenté, mais les routes d'identité ne sont pas encore implémentées et les exemples ne constituent pas une preuve d'exécution backend.
+- Commit `79feccb` créé localement. Push non réalisé : Git HTTPS a échoué faute d'identifiants Windows (`SEC_E_NO_CREDENTIALS`); le commit reste en avance sur `origin/docs/product-decisions`.
+
 
 
 ## Mise à jour sécurité — 2026-12-04
