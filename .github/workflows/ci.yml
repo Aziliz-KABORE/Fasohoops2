@@ -46,14 +46,14 @@ jobs:
           SPRING_PROFILES_ACTIVE: test
 
       - name: Upload JaCoCo coverage report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: jacoco-report
           path: backend/target/site/jacoco/
 
       - name: Upload test results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: test-results
@@ -85,7 +85,7 @@ jobs:
         continue-on-error: true  # Informatif en étape 0 — passera en bloquant à l'étape 13
 
       - name: Upload dependency check report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: dependency-check-report
