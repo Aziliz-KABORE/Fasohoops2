@@ -90,3 +90,17 @@ Finir la revue de sécurité de l'auth et relier le frontend réel aux endpoints
 - Vérification : typecheck réussi, 7 fichiers/12 tests frontend réussis, build production réussi. Le client Axios garde les cookies et ajoute le token CSRF; backend et frontend partagent les chemins `/api/v1/auth`.
 - Limite restante : cela vérifie la configuration et les tests du frontend, pas un parcours navigateur contre un backend démarré. Il manque encore des tests E2E réels; le handler MSW de démonstration ne couvre pas encore l'inscription.
 - Prochaine étape : démarrer la pile locale et ajouter un parcours navigateur contre le backend; finaliser le traitement des comptes `PENDING`, puis limitation des tentatives et CI complète.
+## Mise à jour E2E auth réel — 2026-12-05
+
+- Découverte d'un écart : `vite preview` n'héritait pas du proxy `/api` de Vite dev. Le proxy Spring est maintenant partagé par les deux serveurs.
+- La configuration Playwright force MSW à désactivé; un test Playwright couvre l'inscription par l'interface puis le refresh de session après rechargement, sur mobile et desktop.
+- Vérifications : typecheck, build E2E et découverte Playwright réussis (2 exécutions, mobile + desktop). Le test navigateur n'a pas été exécuté : Docker est inaccessible et aucun PostgreSQL/backend local actif n'est disponible dans cette session.
+- Pour exécuter ce scénario, démarrer Spring sur 8080 avec une base PostgreSQL jetable, puis lancer `npm run test:e2e` dans `frontend`. L'inscription laisse un compte `PENDING` dans cette base; ne pas le diriger vers une base de production.
+- Suite : exécuter le scénario sur la pile locale, ajouter une stratégie de nettoyage de données de test, traiter visuellement l'état `PENDING`, puis compléter rate limiting et CI complète.
+## Résultat E2E navigateur — 2026-12-05
+
+- Docker n'était pas disponible, mais PostgreSQL local fonctionnait. Une base jetable `fasohoops_e2e_codex` a été créée; Spring a démarré avec migrations V1/V2, et les parcours ont utilisé le proxy de `vite preview` vers le backend réel.
+- Playwright : `npm run test:e2e -- --workers=1` passe, 2/2 scénarios réussis (390 px mobile et desktop Chrome). Chaque scénario a créé un compte, reçu HTTP 201, atteint le tableau de bord et récupéré sa session par refresh HTTP 200 après rechargement.
+- Le mode parallèle a dépassé le délai de 30 s sous la charge du hash Argon2id. La matrice passe séquentiellement; le réglage CI peut être fixé à un worker pour cette suite backend.
+- La base isolée (4 comptes de test, 8 refresh tokens) a été supprimée après l'arrêt de l'API; vérification faite qu'elle n'existe plus. Le service PostgreSQL local n'a pas été modifié.
+- Prochaine étape : ajouter une stratégie de nettoyage réutilisable des comptes E2E, clarifier l'état visuel `PENDING`, intégrer le rate limiting puis exécuter les contrôles backend/CI complets.
