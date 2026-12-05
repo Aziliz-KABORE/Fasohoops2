@@ -82,3 +82,11 @@ Finir la revue de sécurité de l'auth et relier le frontend réel aux endpoints
 - Frontend après restauration : typecheck, 12 tests et build passent ; bundle 160,96 kB gzip sous la limite de 200 kB ; audit npm : 0 vulnérabilité ; lint : 0 erreur et 3 avertissements.
 - Les protections CSRF/Origin sont en place ; l'authentification métier/JWT, les comptes et la persistance des refresh tokens restent à implémenter.
 - Les filtres Spring renvoient désormais `401 UNAUTHORIZED` et `403 ACCESS_DENIED` en Problem Details RFC 9457 ; le compte mémoire généré automatiquement est exclu de l'application principale.
+
+## Mise à jour intégration frontend/backend — 2026-12-05
+
+- Cause du faux raccord local identifiée : `frontend/.env` activait MSW (`VITE_ENABLE_MOCKS=true`), interceptant les appels d'authentification. Le réglage local est maintenant `false`; ce fichier est ignoré par Git.
+- `frontend/.env.example` utilise désormais `false` par défaut. Le proxy Vite `/api` cible Spring sur `http://localhost:8080`; `.env.e2e` conserve MSW pour les scénarios isolés.
+- Vérification : typecheck réussi, 7 fichiers/12 tests frontend réussis, build production réussi. Le client Axios garde les cookies et ajoute le token CSRF; backend et frontend partagent les chemins `/api/v1/auth`.
+- Limite restante : cela vérifie la configuration et les tests du frontend, pas un parcours navigateur contre un backend démarré. Il manque encore des tests E2E réels; le handler MSW de démonstration ne couvre pas encore l'inscription.
+- Prochaine étape : démarrer la pile locale et ajouter un parcours navigateur contre le backend; finaliser le traitement des comptes `PENDING`, puis limitation des tentatives et CI complète.
