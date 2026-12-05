@@ -63,6 +63,7 @@ Finir la revue de sécurité de l'auth et relier le frontend réel aux endpoints
 - Suite ciblée recompilée proprement : 13 tests réussis (contrôleur, PostgreSQL + HTTP local, sécurité, RFC 9457). Le parcours HTTP comprend maintenant aussi le login. Collection Postman v3 et syntaxe OpenAPI : 0 erreur / 0 avertissement.
 - La base temporaire a été supprimée après vérification `accounts=0`, `refresh_tokens=0`. La suite CI/Testcontainers complète n'a pas été lancée; aucune protection contre la force brute/limitation de débit n'est encore configurée.
 - L'authentification est désormais implémentée et testée localement, mais l'étape 2 reste en cours jusqu'à l'intégration du client frontend réel (il utilise encore les mocks), l'ajout du rate limiting, la suite complète CI et les décisions de récupération/validation de compte.
+- Commit du jalon backend : `328fdf1` (`feat(auth): add secure account and session lifecycle`). Push non abouti : `SEC_E_NO_CREDENTIALS` sur le remote HTTPS; les trois commits locaux sont en avance sur `origin/docs/product-decisions`.
 
 
 
