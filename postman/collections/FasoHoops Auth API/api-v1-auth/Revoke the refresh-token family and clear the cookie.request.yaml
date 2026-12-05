@@ -8,7 +8,9 @@ headers:
     disabled: false
     description: (Required) Must exactly match a configured CORS origin.
   - key: Accept
-    value: application/problem+json
+    value: application/json
+  - key: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
 auth:
   type: bearer
   credentials:

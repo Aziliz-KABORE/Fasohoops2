@@ -10,12 +10,16 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
+
+import java.util.Map;
 
 /**
  * Stateless API security baseline with exact public routes and cookie-backed CSRF.
@@ -80,6 +84,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/login").permitAll()
                         .anyRequest().authenticated()
                 )
+                .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
 
                 // Désactiver les mécanismes d'auth par défaut (non adaptés à une API JWT)
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -89,6 +94,14 @@ public class SecurityConfig {
                 .logout(AbstractHttpConfigurer::disable);
 
         return http.build();
+    }
+
+    @Bean
+    org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter jwtAuthenticationConverter() {
+        var converter = new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(jwt -> java.util.List.of(
+                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + jwt.getClaimAsString("role"))));
+        return converter;
     }
 
     @Bean
@@ -102,20 +115,12 @@ public class SecurityConfig {
         return repository;
     }
 
-    /**
-     * Encodeur de mots de passe — DelegatingPasswordEncoder.
-     *
-     * <p>L'encodeur par défaut est Bcrypt (étape 0).
-     * À l'étape 1, Argon2id sera configuré comme encodeur principal
-     * via {@code PasswordEncoderFactories} ou une configuration explicite.
-     * Le préfixe dans la valeur hachée ({@code {bcrypt}...}, {@code {argon2}...})
-     * permet la migration transparente des mots de passe existants.
-     */
+    /** Delegating encoder stores an algorithm prefix so hashes can be migrated later. */
     @Bean
     public PasswordEncoder passwordEncoder() {
-        // DelegatingPasswordEncoder avec {bcrypt} comme défaut pour l'étape 0.
-        // Remplacé par Argon2id à l'étape 1.
-        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+        return new DelegatingPasswordEncoder("argon2", Map.of(
+                "argon2", new Argon2PasswordEncoder(16, 32, 1, 19 * 1024, 2),
+                "bcrypt", new BCryptPasswordEncoder(12)));
     }
 }
 

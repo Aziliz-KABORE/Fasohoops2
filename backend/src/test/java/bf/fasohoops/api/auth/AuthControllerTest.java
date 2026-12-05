@@ -1,0 +1,78 @@
+package bf.fasohoops.api.auth;
+
+import bf.fasohoops.api.common.error.GlobalExceptionHandler;
+import bf.fasohoops.api.config.CorsConfig;
+import bf.fasohoops.api.config.JwtConfig;
+import bf.fasohoops.api.config.SecurityConfig;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.UUID;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(AuthController.class)
+@Import({SecurityConfig.class, CorsConfig.class, JwtConfig.class, GlobalExceptionHandler.class, AuthControllerTest.StubConfig.class})
+class AuthControllerTest {
+    @Autowired MockMvc mvc;
+
+    @Test
+    void registrationReturnsOnlyAccessTokenAndSetsHttpOnlyRefreshCookie() throws Exception {
+        var account = new AuthService.Account(UUID.randomUUID(), "joueur@example.test", "Awa Sawadogo",
+                AuthService.UserRole.PLAYER, AuthService.ValidationStatus.PENDING);
+        mvc.perform(post("/api/v1/auth/register").with(csrf()).contentType("application/json")
+                        .content("""
+                                {"email":"joueur@example.test","password":"strong-password-123","fullName":"Awa Sawadogo","role":"PLAYER","city":"Ouagadougou"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.accessToken").value("access.jwt"))
+                .andExpect(jsonPath("$.user.validationStatus").value("PENDING"))
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
+                .andExpect(header().string(HttpHeaders.SET_COOKIE,
+                        org.hamcrest.Matchers.allOf(org.hamcrest.Matchers.containsString("refresh_token=secret-refresh"),
+                                org.hamcrest.Matchers.containsString("HttpOnly"), org.hamcrest.Matchers.containsString("SameSite=Strict"),
+                                org.hamcrest.Matchers.containsString("Path=/api/v1/auth"))));
+    }
+
+    @Test
+    void registrationRejectsAdminRoleAtValidationBoundary() throws Exception {
+        mvc.perform(post("/api/v1/auth/register").with(csrf()).contentType("application/json")
+                        .content("""
+                                {"email":"admin@example.test","password":"strong-password-123","fullName":"Admin User","role":"ADMIN","city":"Ouagadougou"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void invalidRefreshReturnsProblemDetailsAndClearsCookie() throws Exception {
+        mvc.perform(post("/api/v1/auth/refresh").with(csrf()).header(HttpHeaders.ORIGIN, "http://localhost:3000"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"))
+                .andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("Max-Age=0")));
+    }
+
+    @TestConfiguration
+    static class StubConfig {
+        @Bean AuthService authService() {
+            return new AuthService(null, null, null, java.time.Duration.ofMinutes(15), java.time.Duration.ofDays(30), "https://api.fasohoops.bf") {
+                @Override public IssuedSession register(RegisterRequest request) {
+                    return new IssuedSession("access.jwt", "secret-refresh",
+                            new Account(UUID.randomUUID(), request.email(), request.fullName(),
+                                    UserRole.valueOf(request.role()), ValidationStatus.PENDING));
+                }
+                @Override public IssuedSession refresh(String rawToken) { return null; }
+            };
+        }
+    }
+}

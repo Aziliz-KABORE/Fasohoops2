@@ -26,7 +26,9 @@ Ce document définit le contrat commun entre le frontend React et le backend Spr
 
 - **Décision de travail** : CinetPay par redirection, puis statut obtenu du backend. Le backend confirme le paiement à partir d'un webhook authentifié/signé et idempotent ; un retour navigateur ou un paramètre client ne constitue jamais une preuve de paiement. Le frontend ne collecte aucun OTP. Voir [`product-decisions.md`](product-decisions.md) pour les arbitrages à valider.
 
-## 5. Endpoints attendus (`@status PLAN` — absents du backend actuel)
+## 5. Endpoints attendus et niveau d'implémentation
+
+La verticale Auth est présente dans le backend. Le parcours CSRF → register → login → me → refresh → logout et la persistance des comptes/tokens ont été exercés sur PostgreSQL local temporaire; rotation/rejeu, refus des identifiants et hachage Argon2id/compatibilité BCrypt sont testés. Le frontend réel utilise encore ses mocks et n'est pas encore validé contre ce backend. La CI complète et les scénarios d'abus/rate limiting restent à ajouter avant de déclarer le jalon d'identité achevé. Les domaines joueurs à admin ci-dessous restent planifiés (`PLAN`).
 
 | Domaine | Méthode & Chemin | Rôles | Remarques |
 |---|---|---|---|

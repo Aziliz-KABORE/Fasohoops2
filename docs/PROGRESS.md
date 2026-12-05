@@ -8,7 +8,7 @@ Légende : `✅` critères vérifiés · `🟡` prototype ou travail local à in
 | --- | --- | --- | --- |
 | 0 | Reprise et vérité du dépôt | 🔄 | Feuille de route et CI préparées ; prototype et correctifs de sécurité publiés sur `docs/product-decisions` ; PR et protection GitHub de `dev` restent à vérifier. |
 | 1 | Décisions produit et contrat | 🔄 | PWA, confidentialité des mineurs, contrat CinetPay, erreurs RFC 9457 et glossaire alignés ; périmètre MVP et critères FEBBA restent à valider. |
-| 2 | Backend sécurité et identité | 🔄 | Accès resserré, Actuator dev limité et protections CSRF et Origin actives sur refresh/logout ; 7 tests ciblés passent. Flux d'identité/JWT et persistance utilisateur restent à implémenter. |
+| 2 | Backend sécurité et identité | 🔄 | Comptes, JWT HS256, Argon2id/BCrypt12, rotation/révocation de refresh tokens et routes d'auth implémentés. Tests réels PostgreSQL et HTTP réussis sur base jetable; connexion du frontend réel, limitation de débit et suite CI complète restent à faire. |
 | 3 | Verticale joueurs full stack | 🟡 | Annuaire et fiches frontend avec mocks ; API métier absente. |
 | 4 | Recrutement et rôles | 🟡 | Inscription et tableau club en prototype ; la publication est locale. |
 | 5 | Consentement, messagerie, événements | ⏳ | Non implémentés. |
@@ -45,7 +45,7 @@ Légende : `✅` critères vérifiés · `🟡` prototype ou travail local à in
 
 ## Prochaine action
 
-Terminer les décisions de l'étape 1 avec le responsable produit/FEBBA ; faire démarrer le service Docker pour réussir les tests d'intégration ; valider la CI GitHub et protéger `dev`. La progression reste basée sur des sorties réelles, pas sur l'intention d'architecture.
+Finir la revue de sécurité de l'auth et relier le frontend réel aux endpoints validés; ajouter les contrôles de limitation des tentatives et finaliser les cas de tests. Ensuite lancer la suite complète Testcontainers/CI, traiter ses écarts et poursuivre vers la verticale joueurs. Les arbitrages produit FEBBA et la protection GitHub de `dev` restent à confirmer.
 
 ## Mise à jour contrat API — 2026-12-04
 
@@ -54,6 +54,15 @@ Terminer les décisions de l'étape 1 avec le responsable produit/FEBBA ; faire 
 - Vérifications : lint Postman syntaxe OpenAPI sans rapport de gouvernance (CLI non connecté) ; lint collection v3 : 6 requêtes, 0 erreur, 0 avertissement ; `git diff --check` propre.
 - Le contrat est documenté, mais les routes d'identité ne sont pas encore implémentées et les exemples ne constituent pas une preuve d'exécution backend.
 - Commit `79feccb` créé localement. Push non réalisé : Git HTTPS a échoué faute d'identifiants Windows (`SEC_E_NO_CREDENTIALS`); le commit reste en avance sur `origin/docs/product-decisions`.
+
+## Mise à jour identité backend — 2026-12-05
+
+- Migration Flyway V2 ajoute `accounts` et `refresh_tokens`; email normalisé, hash de mot de passe Argon2id (BCrypt coût 12 en repli), refresh aléatoire stocké en SHA-256, famille révoquée lors du rejeu.
+- Routes CSRF, register, login, refresh, logout et me sont implémentées; JWT HS256 vérifie signature, expiration et issuer; le secret prod doit venir de `JWT_SECRET` (minimum 32 octets).
+- Vérification PostgreSQL réelle sur base temporaire : V1/V2 migrées, inscription PENDING, Argon2id et fallback BCrypt coût 12 vérifiés, doublon 409, identifiants incorrects 401, rotation, rejeu/révocation de famille et logout passent. Parcours HTTP réel CSRF → register → login → me → refresh → logout passe aussi, avec cookie `HttpOnly`, `SameSite=Strict`, path auth et Origin exact.
+- Suite ciblée recompilée proprement : 13 tests réussis (contrôleur, PostgreSQL + HTTP local, sécurité, RFC 9457). Le parcours HTTP comprend maintenant aussi le login. Collection Postman v3 et syntaxe OpenAPI : 0 erreur / 0 avertissement.
+- La base temporaire a été supprimée après vérification `accounts=0`, `refresh_tokens=0`. La suite CI/Testcontainers complète n'a pas été lancée; aucune protection contre la force brute/limitation de débit n'est encore configurée.
+- L'authentification est désormais implémentée et testée localement, mais l'étape 2 reste en cours jusqu'à l'intégration du client frontend réel (il utilise encore les mocks), l'ajout du rate limiting, la suite complète CI et les décisions de récupération/validation de compte.
 
 
 

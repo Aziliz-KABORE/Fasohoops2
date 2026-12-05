@@ -24,7 +24,13 @@ public class CsrfController {
                              HttpServletRequest request,
                              HttpServletResponse response) {
         csrfTokenRepository.saveToken(csrfToken, request, response);
-        return new CsrfResponse(csrfToken.getToken());
+        // Return the exact cookie value, which is the raw token expected in X-XSRF-TOKEN.
+        String setCookie = response.getHeader("Set-Cookie");
+        String prefix = "XSRF-TOKEN=";
+        String token = setCookie != null && setCookie.startsWith(prefix)
+                ? setCookie.substring(prefix.length()).split(";", 2)[0]
+                : csrfToken.getToken();
+        return new CsrfResponse(token);
     }
 
     public record CsrfResponse(String token) {}

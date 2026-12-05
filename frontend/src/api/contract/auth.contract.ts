@@ -1,5 +1,5 @@
 /**
- * @status PLAN
+ * @status VERIFIED
  */
 export type UserRole = 'PLAYER' | 'COACH' | 'GUARDIAN' | 'CLUB' | 'AGENT' | 'ADMIN';
 export type AccountValidationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';

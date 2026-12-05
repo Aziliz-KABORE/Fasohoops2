@@ -13,6 +13,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import bf.fasohoops.api.auth.AuthService;
 
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -33,6 +34,15 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
     private static final String BASE_TYPE = "https://fasohoops.bf/errors/";
     private static final String PROBLEM_JSON = "application/problem+json";
+
+    @ExceptionHandler(AuthService.AuthFailure.class)
+    public ResponseEntity<ApiError> handleAuthFailure(AuthService.AuthFailure ex, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.valueOf(ex.status());
+        ApiError body = ApiError.builder().type(BASE_TYPE + ex.code().toLowerCase())
+                .title(status.getReasonPhrase()).status(status.value()).code(ex.code())
+                .detail(ex.getMessage()).instance(request.getRequestURI()).build();
+        return problem(status, body);
+    }
 
     // -------------------------------------------------------------------------
     // 400 — Validation Bean Validation

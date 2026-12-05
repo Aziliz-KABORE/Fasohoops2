@@ -97,7 +97,7 @@ backend/
 │   │   ├── error/                     # RFC 9457 — format d'erreur uniforme
 │   │   └── pagination/                # PageResponse<T>
 │   ├── config/
-│   │   ├── SecurityConfig.java        # Spring Security (JWT à l'étape 1)
+│   │   ├── SecurityConfig.java        # Spring Security, CSRF et bearer JWT
 │   │   ├── CorsConfig.java            # CORS liste blanche
 │   │   └── OpenApiConfig.java         # OpenAPI 3.1
 │   ├── auth/                          # Étape 1 : authentification
@@ -203,7 +203,7 @@ Voir [.env.example](.env.example) pour la liste complète.
 |---|---|
 | Langage | Java 21 LTS |
 | Framework | Spring Boot 3.4 |
-| Sécurité | Spring Security, JWT, Argon2id, MFA TOTP |
+| Sécurité | Spring Security, JWT HS256, Argon2id (BCrypt coût 12 en repli), rotation du refresh token, CSRF |
 | Base de données | PostgreSQL 16, JPA/Hibernate, Flyway |
 | Temps réel | WebSocket + STOMP |
 | Médias | Cloudinary |
