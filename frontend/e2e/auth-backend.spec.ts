@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
-test('inscription et reprise de session via le backend réel', async ({ page }) => {
+test('@real inscription et reprise de session via le backend réel', async ({ page }) => {
   const email = `e2e-${randomUUID()}@fasohoops.test`;
 
   await page.goto('/inscription');
