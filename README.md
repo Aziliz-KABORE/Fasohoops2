@@ -1,26 +1,28 @@
 # FasoHoops.BF
 
-Plateforme nationale de détection, de recrutement et de suivi du basketball burkinabè, en partenariat avec la **FEBBA** (Fédération Burkinabè de Basketball).
+Plateforme nationale de détection, de recrutement et de suivi du basketball burkinabè, en partenariat avec la FEBBA.
 
-## Prérequis
+## Prerequisites
 
-- **Node.js** : `24.11.1` (voir `frontend/.nvmrc`) et **npm** (`>= 11`)
-- **Java** : JDK 21 (ciblé en `--release 21`) et Maven Wrapper (`backend/mvnw.cmd`)
-- **Docker** & **Docker Compose** (PostgreSQL + Testcontainers)
-- **Git** (dépôt à la racine ; hooks Husky configurés via `frontend/.husky`)
+- Node.js `24.11.1` and npm `>= 11` (`frontend/.nvmrc`)
+- JDK 21 and Maven Wrapper (`backend/mvnw.cmd`)
+- Docker and Docker Compose for PostgreSQL and Testcontainers
+- Git and the repository hooks configured through `frontend/.husky`
 
-## Démarrage rapide
+## Quick start
 
-### Backend (`backend/`)
+### Backend
 
 ```powershell
 cd backend
 Copy-Item .env.example .env
-.\mvnw.cmd -B clean verify
 docker compose up -d --build
+.\mvnw.cmd -B clean verify
 ```
 
-### Frontend (`frontend/`)
+The verification suite uses Testcontainers, so Docker must be running. See `docs/PROGRESS.md` for the evidence ledger.
+
+### Frontend
 
 ```powershell
 cd frontend
@@ -29,46 +31,39 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-Application disponible sur `http://localhost:3000` (proxy `/api` -> `http://localhost:8080`).
+The application is available at `http://localhost:3000`; `/api` is proxied to Spring Boot on port 8080.
 
-## État des étapes (résumé)
+## Roadmap
 
-| Étape | Périmètre | Statut |
-|---|---|---|
-| 0 | Reprise et vérité du dépôt | 🔄 |
-| 1 | Décisions produit et contrat API | ⏳ |
-| 2 | Backend sécurité et identité | ⏳ |
-| 3 | Verticale joueurs full stack | 🟡 Frontend prototype avec mocks |
-| 4 | Recrutement et rôles | 🟡 Prototype partiel, API absente |
-| 5 | Consentement, messagerie et événements | ⏳ |
-| 6 | Statistiques et paiements | ⏳ |
-| 7 | Expérience et accessibilité | 🔄 |
-| 8 | Livraison et exploitation | ⏳ |
-| 9 | Préproduction et pilote | ⏳ |
+The single roadmap is recorded in [`docs/PROGRESS.md`](docs/PROGRESS.md). Work proceeds through lettered phases and does not move to the next phase without explicit approval.
 
-> Détail complet et vérifications dans [`docs/PROGRESS.md`](docs/PROGRESS.md).
-> Plan de reprise, critères de sortie et sécurisation de la branche `dev` : [`docs/implementation-roadmap.md`](docs/implementation-roadmap.md).
+| Phase | Scope | Status |
+| --- | --- | --- |
+| A1 | Stabilization | in progress |
+| A2 | Auth security | ⏳ to do |
+| B | Players | ⏳ to do |
+| C | Clubs, recruitment, applications, admin | ⏳ to do |
+| D | Guardian and messaging | ⏳ to do |
+| E | Events and notifications | ⏳ to do |
+| F | Subscriptions and payments | ⏳ to do |
+| G | Statistics | ⏳ to do |
+| H | Hardening and delivery | ⏳ to do |
 
-> Le frontend utilise des données simulées en développement lorsque `VITE_ENABLE_MOCKS=true`. Les parcours métier ne sont pas encore intégrés au backend ; consultez la progression avant toute démonstration avec des données réelles.
+Phase A1 is not closed. The current evidence includes a backend `mvn verify` BUILD FAILURE with 5 errors and a mock E2E command that does not yet exit cleanly. The mock E2E CI job must remain out of `ci.yml` until it passes locally with a clean exit. See the evidence ledger in [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
-## Carte de la documentation
+## Engineering rules
 
-| Document | À lire quand… |
-|---|---|
-| [`docs/PROGRESS.md`](docs/PROGRESS.md) | Au début de chaque session pour connaître l'état exact, les blocages et la prochaine action. |
-| [`docs/frontend-architecture.md`](docs/frontend-architecture.md) | Avant de créer un module, une route, un composant UI ou une règle de sécurité front. |
-| [`docs/backend-requirements.md`](docs/backend-requirements.md) | Avant de modifier `src/api/contract/` ou d'implémenter un contrôleur Spring Boot côté backend. |
-| [`docs/product-decisions.md`](docs/product-decisions.md) | Pour le vocabulaire, les règles de visibilité, les décisions de travail et les arbitrages MVP à valider. |
-| [`docs/Cahier des charges — FasoHoops.BF.md`](docs/Cahier%20des%20charges%20—%20FasoHoops.BF.md) | Pour vérifier une règle métier produit, un rôle ou un cas d'usage FEBBA. |
+- Every feature is a complete vertical slice: migration, persistence, controller, authorization, backend tests, VERIFIED contract, real frontend integration, aligned MSW mocks, tests, and documentation.
+- The source-of-truth fonts are Instrument Serif and Plus Jakarta Sans.
+- Commits use Conventional Commits.
+- Each phase uses a branch from `dev`, a PR into `dev`, and a tag only after verification.
+- Never force-push.
+- Never commit secrets, `.env` files, or build artifacts.
 
-## Conventions
+## Documentation
 
-- **Commits** : Conventional Commits (`feat(players): ...`, `chore(frontend): ...`, `docs: ...`), validés par `commitlint`.
-- **Branches** : `main` protégée, développement par étape avec tag `step-N` après validation.
-- **Contrat API** : préfixe `/api/v1`, erreurs RFC 9457 (`ApiError`), pagination `PageResponse`.
-
-## Problèmes fréquents
-
-- **`ERESOLVE` avec `@eslint/js`** : installer explicitement `@eslint/js@9` pour rester compatible avec `eslint@9`.
-- **Husky hors racine Git** : `prepare` exécute `cd .. && husky frontend/.husky` depuis `frontend/` pour enregistrer `core.hooksPath=frontend/.husky` à la racine du dépôt.
-- **PowerShell et scripts locaux** : utiliser `.\mvnw.cmd` dans `backend/`.
+- [`docs/PROGRESS.md`](docs/PROGRESS.md) — source of truth and verification ledger.
+- [`docs/frontend-architecture.md`](docs/frontend-architecture.md) — frontend architecture and security rules.
+- [`docs/backend-requirements.md`](docs/backend-requirements.md) — backend contract and vertical-slice requirements.
+- [`docs/product-decisions.md`](docs/product-decisions.md) — product vocabulary and decisions.
+- [`docs/Cahier des charges — FasoHoops.BF.md`](docs/Cahier%20des%20charges%20%E2%80%94%20FasoHoops.BF.md) — product requirements.

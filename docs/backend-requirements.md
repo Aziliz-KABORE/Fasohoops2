@@ -54,3 +54,12 @@ La verticale Auth est présente dans le backend. Le parcours CSRF → register �
 | Abonnements | `GET /api/v1/subscriptions/plans` | Authentifié (sauf `ADMIN`) | Plans dynamiques en FCFA (XOF) |
 | Paiement | `POST /api/v1/payments/initiate`, `GET /api/v1/payments/{txId}/status`, `GET /api/v1/payments/{txId}/receipt` | Authentifié (sauf `ADMIN`) | En-tête `Idempotency-Key` obligatoire sur `/initiate` ; aucun OTP collecté par l'application |
 | Admin | `GET /api/v1/admin/validations`, `PUT /api/v1/admin/validations/{id}/approve`, `PUT /api/v1/admin/validations/{id}/reject` | `ADMIN` | File FEBBA avec motif de rejet |
+
+## 6. Mandatory requirements for Phase B and later vertical slices
+
+- **Protected contact data:** the backend must never send protected contact details in a public player DTO. The public DTO must not contain private email, phone, address, or equivalent fields. `contactVisible` is computed server-side from authorization, consent, and the applicable minor-privacy rules; the frontend must not infer it from age.
+- **Minor minimization:** public responses must not contain a full date of birth. Use an age bracket or a defined category instead.
+- **Bounded lists:** every list endpoint must cap page size. Sort and filter fields must be explicit allowlists; arbitrary field names must be rejected.
+- **Deny by default:** every endpoint is protected by default and explicitly opens only the required public operations. Use `@PreAuthorize` or an equivalent backend authorization rule. Each endpoint requires tests for 401, 403, and the nominal authorized/public case.
+- **Schema migrations:** Flyway is already configured and must remain the schema authority. Production must never use `ddl-auto=update`; use validated migrations instead.
+- **Vertical-slice gate:** a frontend feature is not complete until its migration, persistence model, controller, authorization, backend tests, VERIFIED contract, real frontend API integration, aligned MSW handlers, frontend tests, and documentation are present.
