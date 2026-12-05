@@ -94,10 +94,10 @@ backend/
 ├── src/main/java/bf/fasohoops/api/
 │   ├── FasohoopsApiApplication.java   # Point d'entrée
 │   ├── common/
-│   │   ├── error/                     # RFC 7807 — format d'erreur uniforme
+│   │   ├── error/                     # RFC 9457 — format d'erreur uniforme
 │   │   └── pagination/                # PageResponse<T>
 │   ├── config/
-│   │   ├── SecurityConfig.java        # Spring Security (JWT à l'étape 1)
+│   │   ├── SecurityConfig.java        # Spring Security, CSRF et bearer JWT
 │   │   ├── CorsConfig.java            # CORS liste blanche
 │   │   └── OpenApiConfig.java         # OpenAPI 3.1
 │   ├── auth/                          # Étape 1 : authentification
@@ -154,7 +154,7 @@ backend/
 
 - **Préfixe :** `/api/v1`
 - **Format :** JSON `camelCase`, dates ISO-8601 UTC
-- **Erreurs :** RFC 7807 (`application/problem+json`) avec champ `code` stable
+- **Erreurs :** RFC 9457 (`application/problem+json`) avec champ d'extension `code` stable
 - **Pagination :** `{ content, page, size, totalElements, totalPages }`
 - **Auth :** `Authorization: Bearer <token>` + cookie refresh `HttpOnly/Secure`
 - **Frontend config :** `credentials: include` dans toutes les requêtes
@@ -203,7 +203,7 @@ Voir [.env.example](.env.example) pour la liste complète.
 |---|---|
 | Langage | Java 21 LTS |
 | Framework | Spring Boot 3.4 |
-| Sécurité | Spring Security, JWT, Argon2id, MFA TOTP |
+| Sécurité | Spring Security, JWT HS256, Argon2id (BCrypt coût 12 en repli), rotation du refresh token, CSRF |
 | Base de données | PostgreSQL 16, JPA/Hibernate, Flyway |
 | Temps réel | WebSocket + STOMP |
 | Médias | Cloudinary |

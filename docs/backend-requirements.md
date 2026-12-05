@@ -1,11 +1,11 @@
 # Exigences Backend pour le Frontend — FasoHoops.BF
 
-Ce document liste tout ce dont le frontend React a besoin de la part du backend Spring Boot (`backend/`). **Le frontend ne modifie pas le backend.**
+Ce document définit le contrat commun entre le frontend React et le backend Spring Boot (`backend/`). Une verticale full stack peut modifier le client, le contrôleur, le contrat et les tests dans le même jalon ; aucun contrat `PLAN` n'est présenté comme une API opérationnelle.
 
 ## 1. Préfixe, formats et contrat global
 
 - **Préfixe** : `/api/v1` pour tous les endpoints REST.
-- **Erreurs** : format RFC 7807 (`application/problem+json`) conforme à `ApiError` (`type`, `title`, `status`, `code`, `message`, `instance`, `timestamp`, `violations[]`).
+- **Erreurs** : Problem Details JSON (`application/problem+json`, RFC 9457) avec extensions documentées (`code`, `timestamp`, `violations[]`). Le champ standard `detail` est mappé sans exposer d'information interne.
 - **Pagination** : format `PageResponse` (`{ content, page, size, totalElements, totalPages }`).
 - **OpenAPI** : exposition des contrôleurs métier sur `/v3/api-docs` afin de permettre la régénération des types front via `openapi-typescript`.
 
@@ -13,7 +13,7 @@ Ce document liste tout ce dont le frontend React a besoin de la part du backend 
 
 - **Access token** : JWT court (ex. 15 min) renvoyé dans le corps JSON du login/refresh, stocké uniquement en mémoire côté frontend, envoyé dans `Authorization: Bearer <token>`.
 - **Refresh token** : cookie `HttpOnly`, `Secure` (en prod/HTTPS), `Path=/api/v1/auth`, **`SameSite=Strict`** (recommandé : l'application étant servie sur la même origine via proxy Vite en dev et nginx en prod, `SameSite=Strict` protège contre le CSRF tout en restant compatible avec le retour de CinetPay car le refresh est déclenché en XHR après chargement de la page).
-- **CSRF** : même avec `SameSite=Strict`, vérifier côté backend soit l'en-tête `Origin`/`Referer`, soit un en-tête personnalisé (ex. `X-Requested-With: XMLHttpRequest`) ou un cookie CSRF `XSRF-TOKEN` lisible pour les requêtes mutantes utilisant des cookies (`/auth/refresh`, `/auth/logout`).
+- **CSRF** : `GET /api/v1/auth/csrf` initialise le cookie `XSRF-TOKEN` (lisible par le frontend) ; le client renvoie sa valeur dans `X-XSRF-TOKEN` sur les mutations. Spring valide le token sur toutes les méthodes non idempotentes. Refresh/logout vérifient aussi un `Origin` exact de la liste autorisée ; `SameSite` et CORS restent des couches complémentaires.
 - **CORS** : en dev et en prod le trafic passe par la même origine (proxy Vite `/api` ou reverse proxy nginx). Si un accès cross-origin reste activé, maintenir une liste blanche explicite dans `CorsConfig` avec `allowCredentials(true)` (jamais `*`).
 
 ## 3. Règles d'autorisation et protection des mineurs
@@ -22,16 +22,17 @@ Ce document liste tout ce dont le frontend React a besoin de la part du backend 
 - Pour les joueurs mineurs, le backend ne doit **jamais** renvoyer les coordonnées personnelles (`email`, `phone`, adresse) dans les réponses si l'appelant n'est pas autorisé ou si le consentement parental n'est pas accordé. Il doit exposer un champ explicite (ex. `contactVisible: boolean`) sur les DTO joueurs.
 - Pour les clubs au statut `PENDING`, le backend doit rejeter (`403 ACCOUNT_NOT_VALIDATED`) toute création d'offre ou d'événement.
 
-## 4. Divergence paiement : CinetPay vs LigdiCash / OTP
+## 4. Paiement : parcours retenu
 
-- **Cahier des charges** : prévoit **CinetPay** (Orange Money, Moov Money, cartes) par redirection + webhook signé.
-- **Prompt initial front** : mentionne Orange Money, Moov Money et **LigdiCash** avec saisie OTP directe.
-- **Décision MVP** : le frontend implémente d'abord la **redirection vers passerelle (CinetPay)** puis le retour sur `/paiement/retour` avec polling API (`GET /api/v1/payments/{txId}/status`) et en-tête `Idempotency-Key` (UUID). Le modèle OTP direct est défini dans `payments.contract.ts` mais désactivé (`featureFlags.otpDirect = false`).
+- **Décision de travail** : CinetPay par redirection, puis statut obtenu du backend. Le backend confirme le paiement à partir d'un webhook authentifié/signé et idempotent ; un retour navigateur ou un paramètre client ne constitue jamais une preuve de paiement. Le frontend ne collecte aucun OTP. Voir [`product-decisions.md`](product-decisions.md) pour les arbitrages à valider.
 
-## 5. Endpoints attendus (`@status PLAN` — absents du backend actuel)
+## 5. Endpoints attendus et niveau d'implémentation
+
+La verticale Auth est présente dans le backend. Le parcours CSRF → register → login → me → refresh → logout et la persistance des comptes/tokens ont été exercés sur PostgreSQL local temporaire; rotation/rejeu, refus des identifiants et hachage Argon2id/compatibilité BCrypt sont testés. Le frontend réel utilise encore ses mocks et n'est pas encore validé contre ce backend. La CI complète et les scénarios d'abus/rate limiting restent à ajouter avant de déclarer le jalon d'identité achevé. Les domaines joueurs à admin ci-dessous restent planifiés (`PLAN`).
 
 | Domaine | Méthode & Chemin | Rôles | Remarques |
 |---|---|---|---|
+| Auth | `GET /api/v1/auth/csrf` | Public | Initialise le cookie CSRF avant les appels de mutation ; ne donne aucun accès métier |
 | Auth | `POST /api/v1/auth/register` | Public | 3 étapes regroupées ou payload unique + rôle |
 | Auth | `POST /api/v1/auth/login` | Public | Renvoie `accessToken` + `user` + pose cookie `refresh_token` |
 | Auth | `POST /api/v1/auth/refresh` | Cookie | Lit cookie `refresh_token`, rotation, renvoie `accessToken` + `user` |
@@ -51,5 +52,5 @@ Ce document liste tout ce dont le frontend React a besoin de la part du backend 
 | Événements | `GET/POST /api/v1/events`, `GET /api/v1/events/{id}`, `POST /api/v1/events/{id}/register` | Public / `CLUB` / `COACH` / `PLAYER` | Création bloquée si club `PENDING` |
 | Stats | `GET /api/v1/stats/overview`, `GET /api/v1/stats/players/{id}` | Public / Auth | Lecture seule phase 2 |
 | Abonnements | `GET /api/v1/subscriptions/plans` | Authentifié (sauf `ADMIN`) | Plans dynamiques en FCFA (XOF) |
-| Paiement | `POST /api/v1/payments/initiate`, `GET /api/v1/payments/{txId}/status`, `GET /api/v1/payments/{txId}/receipt`, `POST /api/v1/payments/confirm-otp` (planifié) | Authentifié (sauf `ADMIN`) | En-tête `Idempotency-Key` obligatoire sur `/initiate` |
+| Paiement | `POST /api/v1/payments/initiate`, `GET /api/v1/payments/{txId}/status`, `GET /api/v1/payments/{txId}/receipt` | Authentifié (sauf `ADMIN`) | En-tête `Idempotency-Key` obligatoire sur `/initiate` ; aucun OTP collecté par l'application |
 | Admin | `GET /api/v1/admin/validations`, `PUT /api/v1/admin/validations/{id}/approve`, `PUT /api/v1/admin/validations/{id}/reject` | `ADMIN` | File FEBBA avec motif de rejet |

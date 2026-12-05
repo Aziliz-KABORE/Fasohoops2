@@ -1,0 +1,24 @@
+$kind: http-request
+description: Requires an exact allowed Origin, the HttpOnly refresh cookie, and a valid CSRF token.
+url: "{{baseUrl}}/api/v1/auth/refresh"
+method: POST
+headers:
+  - key: Origin
+    value: http://localhost:3000
+    disabled: false
+    description: (Required) Must exactly match a configured CORS origin.
+  - key: Accept
+    value: application/json
+  - key: X-XSRF-TOKEN
+    value: '{{csrfToken}}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('Refresh rotates the session', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.expect(body.accessToken).to.be.a('string').and.not.empty;
+      pm.collectionVariables.set('bearerToken', body.accessToken);
+settings: {}
+examples: ./.resources/Rotate the refresh token and issue a new access JWT.resources/examples
+order: 4000

@@ -15,6 +15,7 @@ Plateforme nationale de détection, de recrutement et de suivi du basketball bur
 
 ```powershell
 cd backend
+Copy-Item .env.example .env
 .\mvnw.cmd -B clean verify
 docker compose up -d --build
 ```
@@ -34,15 +35,21 @@ Application disponible sur `http://localhost:3000` (proxy `/api` -> `http://loca
 
 | Étape | Périmètre | Statut |
 |---|---|---|
-| 0 | Cadrage, backend fondations & compréhension produit | ✅ |
-| 1 | Arborescence frontend & documentation d'architecture | ✅ |
-| 2 | Configuration outillage, Vite/TS/ESLint/Vitest/Husky | 🟡 |
-| 3 | Couche fondation (axios, intercepteurs, auth mémoire, UI, layout) | ⏳ |
-| 4 | Fonctionnalité verticale : annuaire & fiches joueurs | ⏳ |
-| 5 | Autres fonctionnalités métier (auth, clubs, guardian, paiement, messages, admin…) | ⏳ |
-| 6 | Docker, nginx, CI/CD | ⏳ |
+| 0 | Reprise et vérité du dépôt | 🔄 |
+| 1 | Décisions produit et contrat API | ⏳ |
+| 2 | Backend sécurité et identité | ⏳ |
+| 3 | Verticale joueurs full stack | 🟡 Frontend prototype avec mocks |
+| 4 | Recrutement et rôles | 🟡 Prototype partiel, API absente |
+| 5 | Consentement, messagerie et événements | ⏳ |
+| 6 | Statistiques et paiements | ⏳ |
+| 7 | Expérience et accessibilité | 🔄 |
+| 8 | Livraison et exploitation | ⏳ |
+| 9 | Préproduction et pilote | ⏳ |
 
 > Détail complet et vérifications dans [`docs/PROGRESS.md`](docs/PROGRESS.md).
+> Plan de reprise, critères de sortie et sécurisation de la branche `dev` : [`docs/implementation-roadmap.md`](docs/implementation-roadmap.md).
+
+> Le frontend utilise des données simulées en développement lorsque `VITE_ENABLE_MOCKS=true`. Les parcours métier ne sont pas encore intégrés au backend ; consultez la progression avant toute démonstration avec des données réelles.
 
 ## Carte de la documentation
 
@@ -51,13 +58,14 @@ Application disponible sur `http://localhost:3000` (proxy `/api` -> `http://loca
 | [`docs/PROGRESS.md`](docs/PROGRESS.md) | Au début de chaque session pour connaître l'état exact, les blocages et la prochaine action. |
 | [`docs/frontend-architecture.md`](docs/frontend-architecture.md) | Avant de créer un module, une route, un composant UI ou une règle de sécurité front. |
 | [`docs/backend-requirements.md`](docs/backend-requirements.md) | Avant de modifier `src/api/contract/` ou d'implémenter un contrôleur Spring Boot côté backend. |
+| [`docs/product-decisions.md`](docs/product-decisions.md) | Pour le vocabulaire, les règles de visibilité, les décisions de travail et les arbitrages MVP à valider. |
 | [`docs/Cahier des charges — FasoHoops.BF.md`](docs/Cahier%20des%20charges%20—%20FasoHoops.BF.md) | Pour vérifier une règle métier produit, un rôle ou un cas d'usage FEBBA. |
 
 ## Conventions
 
 - **Commits** : Conventional Commits (`feat(players): ...`, `chore(frontend): ...`, `docs: ...`), validés par `commitlint`.
 - **Branches** : `main` protégée, développement par étape avec tag `step-N` après validation.
-- **Contrat API** : préfixe `/api/v1`, erreurs RFC 7807 (`ApiError`), pagination `PageResponse`.
+- **Contrat API** : préfixe `/api/v1`, erreurs RFC 9457 (`ApiError`), pagination `PageResponse`.
 
 ## Problèmes fréquents
 

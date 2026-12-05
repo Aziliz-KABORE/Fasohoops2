@@ -13,12 +13,13 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import bf.fasohoops.api.auth.AuthService;
 
 import java.util.List;
 import java.util.NoSuchElementException;
 
 /**
- * Gestionnaire global des exceptions — traduit toutes les erreurs en RFC 7807.
+ * Gestionnaire global des exceptions — traduit toutes les erreurs en RFC 9457.
  *
  * <p>Règles :
  * <ul>
@@ -34,6 +35,15 @@ public class GlobalExceptionHandler {
     private static final String BASE_TYPE = "https://fasohoops.bf/errors/";
     private static final String PROBLEM_JSON = "application/problem+json";
 
+    @ExceptionHandler(AuthService.AuthFailure.class)
+    public ResponseEntity<ApiError> handleAuthFailure(AuthService.AuthFailure ex, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.valueOf(ex.status());
+        ApiError body = ApiError.builder().type(BASE_TYPE + ex.code().toLowerCase())
+                .title(status.getReasonPhrase()).status(status.value()).code(ex.code())
+                .detail(ex.getMessage()).instance(request.getRequestURI()).build();
+        return problem(status, body);
+    }
+
     // -------------------------------------------------------------------------
     // 400 — Validation Bean Validation
     // -------------------------------------------------------------------------
@@ -46,7 +56,7 @@ public class GlobalExceptionHandler {
         List<ApiValidationError> violations = ex.getBindingResult().getAllErrors().stream()
                 .map(error -> {
                     if (error instanceof FieldError fe) {
-                        return ApiValidationError.of(fe.getField(), fe.getRejectedValue(), fe.getDefaultMessage());
+                        return ApiValidationError.of(fe.getField(), fe.getDefaultMessage());
                     }
                     return ApiValidationError.of(error.getObjectName(), error.getDefaultMessage());
                 })
@@ -57,7 +67,7 @@ public class GlobalExceptionHandler {
                 .title("Données invalides")
                 .status(HttpStatus.BAD_REQUEST.value())
                 .code("VALIDATION_FAILED")
-                .message("Un ou plusieurs champs sont invalides.")
+                .detail("Un ou plusieurs champs sont invalides.")
                 .instance(request.getRequestURI())
                 .violations(violations)
                 .build();
@@ -81,7 +91,7 @@ public class GlobalExceptionHandler {
                 .title("Non authentifié")
                 .status(HttpStatus.UNAUTHORIZED.value())
                 .code("UNAUTHORIZED")
-                .message("Authentification requise.")
+                .detail("Authentification requise.")
                 .instance(request.getRequestURI())
                 .build();
 
@@ -104,7 +114,7 @@ public class GlobalExceptionHandler {
                 .title("Accès refusé")
                 .status(HttpStatus.FORBIDDEN.value())
                 .code("ACCESS_DENIED")
-                .message("Vous n'avez pas les droits pour accéder à cette ressource.")
+                .detail("Vous n'avez pas les droits pour accéder à cette ressource.")
                 .instance(request.getRequestURI())
                 .build();
 
@@ -125,7 +135,7 @@ public class GlobalExceptionHandler {
                 .title("Ressource introuvable")
                 .status(HttpStatus.NOT_FOUND.value())
                 .code("NOT_FOUND")
-                .message("La ressource demandée est introuvable.")
+                .detail("La ressource demandée est introuvable.")
                 .instance(request.getRequestURI())
                 .build();
 
@@ -150,7 +160,7 @@ public class GlobalExceptionHandler {
                 .title("Erreur interne")
                 .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
                 .code("INTERNAL_ERROR")
-                .message("Une erreur interne s'est produite. Veuillez réessayer.")
+                .detail("Une erreur interne s'est produite. Veuillez réessayer.")
                 .instance(request.getRequestURI())
                 .build();
 

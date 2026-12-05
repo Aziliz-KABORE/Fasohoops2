@@ -27,6 +27,12 @@ function stripMswFromDist(mode: string): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const apiProxyTarget = env.VITE_API_PROXY_TARGET || 'http://localhost:8080';
+  const apiProxy = {
+    '/api': {
+      target: apiProxyTarget,
+      changeOrigin: true,
+    },
+  };
   const outDir = mode === 'e2e' ? 'dist-e2e' : 'dist';
 
   return {
@@ -47,16 +53,12 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3000,
       strictPort: true,
-      proxy: {
-        '/api': {
-          target: apiProxyTarget,
-          changeOrigin: true,
-        },
-      },
+      proxy: apiProxy,
     },
     preview: {
       port: 4173,
       strictPort: true,
+      proxy: apiProxy,
     },
     build: {
       outDir,

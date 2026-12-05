@@ -1,5 +1,7 @@
 package bf.fasohoops.api.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -8,34 +10,28 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
+
+import java.util.Map;
 
 /**
- * Configuration Spring Security — Étape 0 (fondations).
- *
- * <p>Cette configuration est intentionnellement minimale :
- * <ul>
- *   <li>Aucune logique JWT (implémentée à l'étape 1)</li>
- *   <li>CSRF désactivé — TODO étape 1 : activer la protection CSRF pour les cookies</li>
- *   <li>Session stateless — API REST pure, pas de session HTTP</li>
- *   <li>Actuator {@code /health} et OpenAPI ouverts ; tout le reste requiert une auth</li>
- * </ul>
- *
- * <p>Checklist sécurité étape 0 :
- * <ul>
- *   <li>✅ Pas de form login ni HTTP Basic</li>
- *   <li>✅ Session STATELESS</li>
- *   <li>✅ Actuator restreint (sauf /health)</li>
- *   <li>✅ CORS configuré via {@link CorsConfig}</li>
- *   <li>⚠️ CSRF désactivé — à activer pour les cookies en étape 1</li>
- * </ul>
+ * Stateless API security baseline with exact public routes and cookie-backed CSRF.
+ * The SPA obtains the CSRF cookie from GET /api/v1/auth/csrf before sending mutations.
  */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity(prePostEnabled = true)
 public class SecurityConfig {
+
+    @Value("${app.security.cookie.secure:false}")
+    private boolean secureCookies;
 
     /** Endpoints publics — aucune authentification requise. */
     private static final String[] PUBLIC_ENDPOINTS = {
@@ -44,16 +40,28 @@ public class SecurityConfig {
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html",
-            "/api/v1/auth/**",    // Prévu pour l'étape 1
     };
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                                    CorsConfig corsConfig) throws Exception {
+                                                    CorsConfig corsConfig,
+                                                    ObjectMapper objectMapper) throws Exception {
         http
-                // CSRF : désactivé pour l'API REST sans état
-                // TODO étape 1 : activer CSRF pour le cookie refresh token
-                .csrf(AbstractHttpConfigurer::disable)
+                // Les routes POST restent protégées contre le CSRF, y compris login/register.
+                // Le frontend initialise le cookie via GET /api/v1/auth/csrf.
+                .csrf(csrf -> csrf
+                        .csrfTokenRepository(csrfTokenRepository())
+                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
+
+                // Cookie credentials are accepted only from the configured browser origins.
+                .addFilterBefore(new CookieAuthOriginFilter(corsConfig.allowedOrigins(), objectMapper),
+                        CsrfFilter.class)
+
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(
+                                SecurityProblemResponses.authenticationEntryPoint(objectMapper))
+                        .accessDeniedHandler(
+                                SecurityProblemResponses.accessDeniedHandler(objectMapper)))
 
                 // Session : sans état — pas de session HTTP côté serveur
                 .sessionManagement(session ->
@@ -66,8 +74,17 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()  // pré-vols CORS
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
+                        // Refresh is cookie-authenticated and remains protected by CSRF.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
+                        // Registration and login are public. Identity, logout and all other
+                        // auth routes require authenticated access.
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/auth/register",
+                                "/api/v1/auth/login").permitAll()
                         .anyRequest().authenticated()
                 )
+                .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
 
                 // Désactiver les mécanismes d'auth par défaut (non adaptés à une API JWT)
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -79,20 +96,31 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /**
-     * Encodeur de mots de passe — DelegatingPasswordEncoder.
-     *
-     * <p>L'encodeur par défaut est Bcrypt (étape 0).
-     * À l'étape 1, Argon2id sera configuré comme encodeur principal
-     * via {@code PasswordEncoderFactories} ou une configuration explicite.
-     * Le préfixe dans la valeur hachée ({@code {bcrypt}...}, {@code {argon2}...})
-     * permet la migration transparente des mots de passe existants.
-     */
+    @Bean
+    org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter jwtAuthenticationConverter() {
+        var converter = new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(jwt -> java.util.List.of(
+                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + jwt.getClaimAsString("role"))));
+        return converter;
+    }
+
+    @Bean
+    CsrfTokenRepository csrfTokenRepository() {
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setCookiePath("/");
+        repository.setCookieCustomizer(cookie -> cookie
+                .sameSite("Strict")
+                .secure(secureCookies)
+                .path("/"));
+        return repository;
+    }
+
+    /** Delegating encoder stores an algorithm prefix so hashes can be migrated later. */
     @Bean
     public PasswordEncoder passwordEncoder() {
-        // DelegatingPasswordEncoder avec {bcrypt} comme défaut pour l'étape 0.
-        // Remplacé par Argon2id à l'étape 1.
-        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+        return new DelegatingPasswordEncoder("argon2", Map.of(
+                "argon2", new Argon2PasswordEncoder(16, 32, 1, 19 * 1024, 2),
+                "bcrypt", new BCryptPasswordEncoder(12)));
     }
 }
 

@@ -1,21 +1,50 @@
-name: CI — FasoHoops API
+name: CI — FasoHoops
 
 on:
   push:
-    branches: [main, develop]
-    paths:
-      - 'backend/**'
-      - '.github/workflows/ci.yml'
+    branches: [dev, main]
   pull_request:
-    branches: [main]
-    paths:
-      - 'backend/**'
+    branches: [dev, main]
 
 env:
   JAVA_VERSION: '21'
   JAVA_DISTRIBUTION: 'temurin'
 
 jobs:
+
+  frontend:
+    name: Frontend CI
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Audit dependencies
+        working-directory: frontend
+        run: npm audit
+
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Test
+        working-directory: frontend
+        run: npm run test
+
+      - name: Build and check bundle budget
+        working-directory: frontend
+        run: npm run build && npm run size
 
   # ================================================================
   # Job 1 : Build et tests

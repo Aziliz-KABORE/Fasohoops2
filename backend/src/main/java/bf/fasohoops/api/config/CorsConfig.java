@@ -23,8 +23,15 @@ import java.util.List;
 @Configuration
 public class CorsConfig {
 
-    @Value("${app.cors.allowed-origins:http://localhost:3000,http://localhost:3001}")
+    @Value("${app.cors.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173}")
     private String allowedOriginsRaw;
+
+    public List<String> allowedOrigins() {
+        return Arrays.stream(allowedOriginsRaw.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isBlank())
+                .toList();
+    }
 
     /**
      * Source de configuration CORS utilisée par Spring Security et Spring MVC.
@@ -35,11 +42,7 @@ public class CorsConfig {
         CorsConfiguration config = new CorsConfiguration();
 
         // Origines en liste blanche (jamais "*" avec credentials)
-        List<String> origins = Arrays.stream(allowedOriginsRaw.split(","))
-                .map(String::trim)
-                .filter(s -> !s.isBlank())
-                .toList();
-        config.setAllowedOrigins(origins);
+        config.setAllowedOrigins(allowedOrigins());
 
         // Méthodes HTTP autorisées
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
@@ -50,6 +53,7 @@ public class CorsConfig {
                 "Content-Type",
                 "Accept",
                 "X-Requested-With",
+                "X-XSRF-TOKEN",
                 "Cache-Control"
         ));
 

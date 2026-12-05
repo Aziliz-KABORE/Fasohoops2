@@ -1,10 +1,12 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { App } from './main';
+import { PublicLayout } from '@/app/layouts/PublicLayout';
+import { renderWithProviders } from '@/test/renderWithProviders';
 
-describe('App smoke test', () => {
-  it('affiche le titre FasoHoops', () => {
-    render(<App />);
-    expect(screen.getByRole('heading', { name: 'FasoHoops' })).toBeInTheDocument();
+describe('PublicLayout smoke test', () => {
+  it('affiche le logo FasoHoops .BF', () => {
+    renderWithProviders(<PublicLayout />);
+    expect(screen.getAllByText('FasoHoops').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('.BF').length).toBeGreaterThan(0);
   });
 });

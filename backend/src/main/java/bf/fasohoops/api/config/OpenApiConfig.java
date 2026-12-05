@@ -5,7 +5,6 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
-import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,7 +16,7 @@ import java.util.List;
 /**
  * Configuration OpenAPI 3.1 (springdoc).
  *
- * <p>Le contrat d'API est la source de vérité pour le frontend Next.js.
+ * <p>Le contrat d'API documente les endpoints consommés par le frontend React/TypeScript.
  * Le frontend génère ses types TypeScript via {@code openapi-typescript} :
  * <pre>  curl http://localhost:8080/v3/api-docs -o openapi.json</pre>
  *
@@ -41,7 +40,6 @@ public class OpenApiConfig {
                         new Server().url("http://localhost:" + serverPort).description("Développement local"),
                         new Server().url("https://api.fasohoops.bf").description("Production")
                 ))
-                .addSecurityItem(new SecurityRequirement().addList("bearerAuth"))
                 .components(new Components()
                         .addSecuritySchemes("bearerAuth", bearerAuthScheme()));
     }
@@ -57,7 +55,7 @@ public class OpenApiConfig {
                         ### Contrat d'API
                         - Préfixe : `/api/v1`
                         - JSON `camelCase`, dates ISO-8601 UTC
-                        - Erreurs RFC 7807 (`application/problem+json`)
+                        - Erreurs Problem Details RFC 9457 (`application/problem+json`)
                         - Pagination : `{ content, page, size, totalElements, totalPages }`
 
                         ### Authentification
