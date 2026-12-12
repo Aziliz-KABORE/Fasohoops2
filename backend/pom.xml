@@ -7,7 +7,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.4.0</version>
+    <version>3.5.16</version>
     <relativePath/>
   </parent>
 
@@ -18,11 +18,12 @@
   <description>FasoHoops.BF — Backend API — Plateforme nationale de recrutement de basketteurs au Burkina Faso</description>
 
   <properties>
-    <java.version>21</java.version>
+    <java.version>17</java.version>
     <springdoc.version>2.7.0</springdoc.version>
     <jacoco.version>0.8.16</jacoco.version>
     <testcontainers.version>1.21.4</testcontainers.version>
     <bouncycastle.version>1.87</bouncycastle.version>
+    <sentry.version>8.3.0</sentry.version>
   </properties>
 
   <dependencies>
@@ -60,10 +61,15 @@
       <artifactId>spring-boot-starter-validation</artifactId>
     </dependency>
 
-    <!-- ===== ACTUATOR ===== -->
+    <!-- ===== ACTUATOR & SENTRY ===== -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.sentry</groupId>
+      <artifactId>sentry-spring-boot-starter-jakarta</artifactId>
+      <version>${sentry.version}</version>
     </dependency>
 
     <!-- ===== WEBSOCKET ===== -->

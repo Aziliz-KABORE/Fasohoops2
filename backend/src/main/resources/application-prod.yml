@@ -28,6 +28,15 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+# Sentry — DSN injecté via variable d'environnement, aucune PII envoyée
+sentry:
+  dsn: ${SENTRY_DSN:}
+  send-default-pii: false
+  traces-sample-rate: ${SENTRY_TRACES_SAMPLE_RATE:0.1}
 
 # Désactiver Swagger en prod
 springdoc:

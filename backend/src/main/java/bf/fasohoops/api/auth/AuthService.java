@@ -60,7 +60,7 @@ public class AuthService {
         var rows = jdbc.query("SELECT id,email,password_hash,full_name,role,validation_status FROM accounts WHERE email=?",
                 (rs, n) -> new Object[]{rs.getObject("id", UUID.class), rs.getString("email"), rs.getString("password_hash"), rs.getString("full_name"), rs.getString("role"), rs.getString("validation_status")}, email);
         if (rows.isEmpty()) throw invalidCredentials();
-        Object[] row = rows.getFirst();
+        Object[] row = rows.get(0);
         if (!passwords.matches(request.password(), (String) row[2])) throw invalidCredentials();
         Account account = new Account((UUID) row[0], (String) row[1], (String) row[3],
                 UserRole.valueOf((String) row[4]), ValidationStatus.valueOf((String) row[5]));
@@ -74,7 +74,7 @@ public class AuthService {
         var rows = jdbc.query("SELECT family_id,account_id,expires_at,revoked_at FROM refresh_tokens WHERE token_hash=? FOR UPDATE",
                 (rs, n) -> new Object[]{rs.getObject("family_id", UUID.class), rs.getObject("account_id", UUID.class), rs.getTimestamp("expires_at").toInstant(), rs.getTimestamp("revoked_at")}, hash);
         if (rows.isEmpty()) return null;
-        Object[] row = rows.getFirst();
+        Object[] row = rows.get(0);
         UUID family = (UUID) row[0];
         if (row[3] != null) {
             jdbc.update("UPDATE refresh_tokens SET revoked_at=COALESCE(revoked_at,NOW()) WHERE family_id=?", family);
