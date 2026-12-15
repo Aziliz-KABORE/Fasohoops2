@@ -36,31 +36,17 @@ export default function ConsentAcceptPage() {
       clearConsentTokenFromUrl();
       return;
     }
-
-    let active = true;
     void (async () => {
       try {
         await acceptConsentApi({ token });
-        if (active) {
-          /* eslint-disable @typescript-eslint/no-unnecessary-condition */
-          setState('success');
-          /* eslint-enable @typescript-eslint/no-unnecessary-condition */
-        }
+        setState('success');
       } catch {
-        if (active) {
-          /* eslint-disable @typescript-eslint/no-unnecessary-condition */
-          setState('error');
-          /* eslint-enable @typescript-eslint/no-unnecessary-condition */
-        }
+        setState('error');
       } finally {
         // Le token ne doit jamais rester dans l'URL, même si l'appel échoue.
         clearConsentTokenFromUrl();
       }
     })();
-
-    return () => {
-      active = false;
-    };
   }, []);
 
   return (
