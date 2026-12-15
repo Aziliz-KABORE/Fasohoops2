@@ -19,7 +19,7 @@ export function readConsentTokenFromFragment(hash: string): string | null {
  */
 export function clearConsentTokenFromUrl(
   location: UrlLocation = window.location,
-  replaceState: ReplaceState = (state, unused, url) => window.history.replaceState(state, unused, url),
+  replaceState: ReplaceState = (state, unused, url) => { window.history.replaceState(state, unused, url); },
 ): void {
   const params = new URLSearchParams(location.hash.startsWith('#') ? location.hash.slice(1) : '');
   if (!params.has(CONSENT_TOKEN_PARAM)) {

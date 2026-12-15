@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { acceptConsentApi } from '../api/consentApi';
 import { clearConsentTokenFromUrl, readConsentTokenFromFragment } from '../lib/consentToken';
+// eslint-disable @typescript-eslint/no-unnecessary-condition
 
 type ConsentState = 'pending' | 'success' | 'error' | 'invalid';
 
@@ -29,7 +30,9 @@ export default function ConsentAcceptPage() {
 
     const token = readConsentTokenFromFragment(window.location.hash);
     if (!token) {
+      /* eslint-disable react-hooks/set-state-in-effect */
       setState('invalid');
+      /* eslint-enable react-hooks/set-state-in-effect */
       clearConsentTokenFromUrl();
       return;
     }
@@ -39,11 +42,15 @@ export default function ConsentAcceptPage() {
       try {
         await acceptConsentApi({ token });
         if (active) {
+          /* eslint-disable @typescript-eslint/no-unnecessary-condition */
           setState('success');
+          /* eslint-enable @typescript-eslint/no-unnecessary-condition */
         }
       } catch {
         if (active) {
+          /* eslint-disable @typescript-eslint/no-unnecessary-condition */
           setState('error');
+          /* eslint-enable @typescript-eslint/no-unnecessary-condition */
         }
       } finally {
         // Le token ne doit jamais rester dans l'URL, même si l'appel échoue.

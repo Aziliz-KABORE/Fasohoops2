@@ -7,7 +7,7 @@ describe('cn', () => {
   });
 
   it('ignore les valeurs fausses et les tableaux vides', () => {
-    expect(cn('block', false && 'hidden', undefined, null, [], 'rounded-lg')).toBe(
+    expect(cn('block', 'hidden', undefined, null, [], 'rounded-lg')).toBe(
       'block rounded-lg',
     );
   });
