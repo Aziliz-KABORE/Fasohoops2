@@ -1,6 +1,7 @@
 import { ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { PlayerLevel, PlayerPosition, PlayerSummary } from '@/api/contract';
+import { ROUTES } from '@/app/routes';
 import { formatHeightCm } from '@/shared/lib/formatters';
 import { getMinorContactLabel } from '@/shared/lib/minorPrivacy';
 import { Badge } from '@/shared/ui/Badge';
@@ -30,7 +31,7 @@ export function PlayerCard({ player }: { player: PlayerSummary }) {
   const levelInfo = levelMeta[player.level];
 
   return (
-    <Link to={`/joueurs/${player.id}`} className="block focus-visible:outline-none">
+    <Link to={ROUTES.playerDetail(player.id)} className="block focus-visible:outline-none">
       <Card className="group h-full transition-all duration-ui hover:-translate-y-0.5 hover:border-brand-orange/60 hover:shadow-elevated">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">

@@ -18,6 +18,14 @@ export const fr = {
     register: 'Inscription',
     logout: 'Déconnexion',
   },
+  consent: {
+    title: 'Consentement parental',
+    pending: 'Validation de votre invitation en cours...',
+    success: 'Consentement enregistré. Merci.',
+    error: "Impossible d'enregistrer le consentement. Ouvrez à nouveau votre invitation.",
+    invalidToken: "Ce lien d'invitation est invalide ou a déjà été utilisé.",
+    backHome: "Retour à l'accueil",
+  },
   roles: {
     PLAYER: 'Joueur',
     COACH: 'Entraîneur',

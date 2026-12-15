@@ -19,7 +19,8 @@
 
   <properties>
     <java.version>17</java.version>
-    <springdoc.version>2.7.0</springdoc.version>
+    <!-- 2.8.17 : version compatible Spring Boot 3.5.x (vérifiée sur Maven Central) -->
+    <springdoc.version>2.8.17</springdoc.version>
     <jacoco.version>0.8.16</jacoco.version>
     <testcontainers.version>1.21.4</testcontainers.version>
     <bouncycastle.version>1.87</bouncycastle.version>

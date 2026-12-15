@@ -2,12 +2,17 @@ import { Navigate, Outlet } from 'react-router-dom';
 import type { UserRole } from '@/api/contract';
 import { useAuthSession } from '@/app/providers';
 import { ROUTES } from '@/app/routes';
+import { fr } from '@/shared/i18n/fr';
 
 export function RequireRole({ allowedRoles }: { allowedRoles: readonly UserRole[] }) {
   const { user, isLoadingSession } = useAuthSession();
 
   if (isLoadingSession) {
-    return null;
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center p-8 text-sm text-slate-500">
+        {fr.states.loadingSession}
+      </div>
+    );
   }
 
   if (!user) {

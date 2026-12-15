@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { API_BASE, AUTH_ENDPOINTS, type AuthUser } from '@/api/contract';
 import { axiosClient } from '@/api/http/axiosClient';
-import { setupHttpInterceptors } from '@/api/http/interceptors';
+import { resetHttpInterceptors, setupHttpInterceptors } from '@/api/http/interceptors';
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -84,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false;
+      resetHttpInterceptors();
     };
   }, [clearSession]);
 

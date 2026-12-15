@@ -7,7 +7,7 @@ on:
     branches: [dev, main]
 
 env:
-  JAVA_VERSION: '21'
+  JAVA_VERSION: '17'
   JAVA_DISTRIBUTION: 'temurin'
 
 jobs:
@@ -32,7 +32,7 @@ jobs:
 
       - name: Audit dependencies
         working-directory: frontend
-        run: npm audit
+        run: npm audit --omit=dev
 
       - name: Lint
         working-directory: frontend

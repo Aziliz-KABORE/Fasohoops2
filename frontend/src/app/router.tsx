@@ -1,7 +1,10 @@
 import { lazy, Suspense } from 'react';
 import { ArrowRight, ShieldCheck, Trophy, Users } from 'lucide-react';
 import { createBrowserRouter, Link } from 'react-router-dom';
+import type { UserRole } from '@/api/contract';
 import { RequireAuth } from './guards/RequireAuth';
+import { RequireRole } from './guards/RequireRole';
+import { RequireValidatedClub } from './guards/RequireValidatedClub';
 import { AppLayout } from './layouts/AppLayout';
 import { PublicLayout } from './layouts/PublicLayout';
 import { ROUTES } from './routes';
@@ -17,6 +20,9 @@ const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@/features/auth/pages/RegisterPage'));
 const ForbiddenPage = lazy(() => import('@/features/auth/pages/ForbiddenPage'));
 const ClubDashboardPage = lazy(() => import('@/features/clubs/pages/ClubDashboardPage'));
+const ConsentAcceptPage = lazy(() => import('@/features/guardian/pages/ConsentAcceptPage'));
+
+const ALL_ROLES: readonly UserRole[] = ['PLAYER', 'COACH', 'GUARDIAN', 'CLUB', 'AGENT', 'ADMIN'];
 
 function SportHomePlaceholder() {
   return (
@@ -120,7 +126,7 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: ROUTES.playerDetail,
+        path: ROUTES.playerDetailPath,
         element: (
           <Suspense fallback={<PageFallback />}>
             <PlayerDetailPage />
@@ -147,6 +153,14 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: ROUTES.consentAccept,
+        element: (
+          <Suspense fallback={<PageFallback />}>
+            <ConsentAcceptPage />
+          </Suspense>
+        ),
+      },
+      {
         path: ROUTES.forbidden,
         element: (
           <Suspense fallback={<PageFallback />}>
@@ -161,23 +175,40 @@ export const router = createBrowserRouter([
     element: <RequireAuth />,
     children: [
       {
-        element: (
-          <Suspense fallback={<PageFallback />}>
-            <AppLayout />
-          </Suspense>
-        ),
+        element: <RequireRole allowedRoles={ALL_ROLES} />,
         children: [
-          { path: ROUTES.dashboard, element: <SectionPlaceholder title="Tableau de bord" /> },
           {
-            path: ROUTES.clubDashboard,
             element: (
               <Suspense fallback={<PageFallback />}>
-                <ClubDashboardPage />
+                <AppLayout />
               </Suspense>
             ),
+            children: [
+              { path: ROUTES.dashboard, element: <SectionPlaceholder title="Tableau de bord" /> },
+              {
+                path: ROUTES.clubDashboard,
+                element: (
+                  <RequireRole allowedRoles={['CLUB']}>
+                    <RequireValidatedClub>
+                      <Suspense fallback={<PageFallback />}>
+                        <ClubDashboardPage />
+                      </Suspense>
+                    </RequireValidatedClub>
+                  </RequireRole>
+                ),
+              },
+              { path: ROUTES.profile, element: <SectionPlaceholder title="Mon profil" /> },
+              { path: ROUTES.messages, element: <SectionPlaceholder title="Messagerie" /> },
+              {
+                path: ROUTES.adminValidations,
+                element: (
+                  <RequireRole allowedRoles={['ADMIN']}>
+                    <SectionPlaceholder title="Validations FEBBA" />
+                  </RequireRole>
+                ),
+              },
+            ],
           },
-          { path: ROUTES.profile, element: <SectionPlaceholder title="Mon profil" /> },
-          { path: ROUTES.messages, element: <SectionPlaceholder title="Messagerie" /> },
         ],
       },
     ],

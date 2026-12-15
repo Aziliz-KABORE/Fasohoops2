@@ -7,6 +7,11 @@ spring:
     hibernate:
       ddl-auto: validate
 
+# Pas d'envoi Sentry pendant les tests
+sentry:
+  enabled: false
+  dsn: ""
+
 app:
   security:
     jwt:

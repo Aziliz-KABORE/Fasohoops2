@@ -13,6 +13,10 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.dao.DataIntegrityViolationException;
+import jakarta.validation.ConstraintViolationException;
 import bf.fasohoops.api.auth.AuthService;
 
 import java.util.List;
@@ -73,6 +77,89 @@ public class GlobalExceptionHandler {
                 .build();
 
         return problem(HttpStatus.BAD_REQUEST, body);
+    }
+
+    // -------------------------------------------------------------------------
+    // 400 — JSON malformé / illisible
+    // -------------------------------------------------------------------------
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleUnreadable(
+            HttpMessageNotReadableException ex,
+            HttpServletRequest request) {
+        log.debug("Malformed request body on {}: {}", request.getRequestURI(), ex.getMessage());
+        ApiError body = ApiError.builder()
+                .type(BASE_TYPE + "bad-request")
+                .title("Requête invalide")
+                .status(HttpStatus.BAD_REQUEST.value())
+                .code("MALFORMED_REQUEST")
+                .detail("Le corps de la requête est invalide ou illisible.")
+                .instance(request.getRequestURI())
+                .build();
+        return problem(HttpStatus.BAD_REQUEST, body);
+    }
+
+    // -------------------------------------------------------------------------
+    // 400 — Type de paramètre invalide
+    // -------------------------------------------------------------------------
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request) {
+        ApiError body = ApiError.builder()
+                .type(BASE_TYPE + "bad-request")
+                .title("Paramètre invalide")
+                .status(HttpStatus.BAD_REQUEST.value())
+                .code("INVALID_PARAMETER")
+                .detail("Un paramètre de requête est invalide.")
+                .instance(request.getRequestURI())
+                .build();
+        return problem(HttpStatus.BAD_REQUEST, body);
+    }
+
+    // -------------------------------------------------------------------------
+    // 400 — Violation de contrainte (paramètres/path/query)
+    // -------------------------------------------------------------------------
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiError> handleConstraintViolation(
+            ConstraintViolationException ex,
+            HttpServletRequest request) {
+        List<ApiValidationError> violations = ex.getConstraintViolations().stream()
+                .map(v -> ApiValidationError.of(String.valueOf(v.getPropertyPath()), v.getMessage()))
+                .toList();
+        ApiError body = ApiError.builder()
+                .type(BASE_TYPE + "validation")
+                .title("Données invalides")
+                .status(HttpStatus.BAD_REQUEST.value())
+                .code("VALIDATION_FAILED")
+                .detail("Un ou plusieurs paramètres sont invalides.")
+                .instance(request.getRequestURI())
+                .violations(violations)
+                .build();
+        return problem(HttpStatus.BAD_REQUEST, body);
+    }
+
+    // -------------------------------------------------------------------------
+    // 409 — Conflit d'intégrité (contrainte BD)
+    // -------------------------------------------------------------------------
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleDataIntegrity(
+            DataIntegrityViolationException ex,
+            HttpServletRequest request) {
+        // Ne jamais exposer le détail SQL/contrainte au client.
+        log.warn("Data integrity violation on {} {}", request.getMethod(), request.getRequestURI());
+        ApiError body = ApiError.builder()
+                .type(BASE_TYPE + "conflict")
+                .title("Conflit de données")
+                .status(HttpStatus.CONFLICT.value())
+                .code("DATA_CONFLICT")
+                .detail("La requête entre en conflit avec l'état actuel des données.")
+                .instance(request.getRequestURI())
+                .build();
+        return problem(HttpStatus.CONFLICT, body);
     }
 
     // -------------------------------------------------------------------------

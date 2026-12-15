@@ -6,7 +6,7 @@ This file is the project source of truth. Statuses are: `✅ verified`, `written
 
 | Phase | Scope | Status | Evidence / remaining work |
 | --- | --- | --- | --- |
-| A1 Stabilization | Docs, Git governance, CODEOWNERS, CI audit, mock E2E, backend verification | in progress | Owner-provided backend, mock E2E, audit, Docker, and gitleaks checks pass. Separate PRs, visibility gate, and CI admission remain. |
+| A1 Stabilization | Docs, Git governance, CODEOWNERS, CI audit, mock E2E, backend verification | in progress | Owner-provided 2026-12-05 checks pass (backend, mock E2E, audit, Docker, gitleaks). PR10 closed and fixes consolidated into PR12 (2026-12-15, decision tracked). Stack alignment to Java 17 / Spring Boot 3.5.16, Sentry wiring, Argon2id auth baseline, and frontend auth/E2E foundation are `written, not verified` in PR12 worktree; CI green and review evidence still required before merge. |
 | A2 Auth security | Rate limits, trusted-proxy IP handling, progressive delay, production JWT validation, register MSW handler | ⏳ to do | Requires explicit A1 approval. |
 | B Players | Paginated API, detail, `/me`, privacy rules, real frontend integration | ⏳ to do | No backend player controller. |
 | C Clubs | Clubs, rosters, offers, applications, admin validations | ⏳ to do | Current club page is a prototype. |
@@ -18,11 +18,12 @@ This file is the project source of truth. Statuses are: `✅ verified`, `written
 
 ## Current truth
 
-- Auth routes exist in `backend/src/main/java/bf/fasohoops/api/auth/AuthController.java`; owner-provided `mvn verify` is ✅ verified.
+- Auth routes exist in `backend/src/main/java/bf/fasohoops/api/auth/AuthController.java`; owner-provided `mvn verify` is ✅ verified (2026-12-05, Temurin/OpenJDK 21.0.13.102, 20 tests, 0 failures).
 - The home route still renders `SportHomePlaceholder` in `frontend/src/app/router.tsx`; it is ⏳ to do as a finished product page.
 - Player pages use MSW contracts, but no backend player controller exists; Phase B is ⏳ to do.
 - Fonts are Instrument Serif and Plus Jakarta Sans, as declared in `frontend/package.json`.
-- The current branch is `test/e2e-foundation`. It is stacked on the auth commits from `docs/product-decisions`.
+- Active consolidation PR is **PR12** (`tranche-0/stack-alignment`). PR10 (`test/e2e-foundation`) was closed and its fixes are carried into PR12 (2026-12-15); no GitHub publication/commit/push performed by this documentation update.
+- Target stack for MVP remains **Java 17 + Spring Boot 3.5.16** per ADR-001 and the cahier des charges; PR12 alignment work is `in progress` / `written, not verified` until CI and command evidence are recorded.
 
 ## Owner-provided evidence — 2026-12-05
 
@@ -59,8 +60,19 @@ Testcontainers 1.21.4 is in `backend/pom.xml`. The Docker 29 compatibility concl
 - Add the validated mock E2E job to CI in a separate PR after the branch gates are prepared.
 - Run a staged-content and full-history gitleaks gate before every push.
 - Confirm repository visibility is `PRIVATE`; the supplied `gh` command was unavailable.
-- Create separate branches and PRs from pushed `dev`.
+- Consolidation PR10 -> PR12: PR10 fermée, correctifs portés dans PR12 (décision utilisateur 2026-12-15, voir `docs/decisions/ADR-002-consolidation-pr.md`). Garder une seule PR ouverte pour cette tranche.
+- PR12 pre-merge evidence still missing: CI verte sur PR12, revue/validation owner, et preuves de commandes datées pour les correctifs de stack/auth/e2e.
 - Do not start A2 without the owner's `OK`.
+
+## Journal de bord (suivi)
+
+| Date | Statut | Élément | Preuve / note |
+| --- | --- | --- | --- |
+| 2026-12-15 | in progress | Consolidation PR10 -> PR12 | PR10 fermée; correctifs portés dans PR12. Décision de regroupement validée par l'utilisateur (2026-12-15). Aucune publication GitHub / commit / push effectué par cet agent. |
+| 2026-12-15 | written, not verified | Alignement stack cible MVP Java 17 / Spring Boot 3.5.16 | Alignement documenté/ciblé dans PR12 selon ADR-001 et cahier des charges. Aucune commande de build/test CI enregistrée dans cette mise à jour doc. |
+| 2026-12-15 | written, not verified | Intégration Sentry backend | Configuration portée dans PR12; exécution non vérifiée par commande enregistrée ici. |
+| 2026-12-15 | written, not verified | Socle auth Argon2id + fondation auth/E2E frontend | Travaux de correctif/socle portés dans PR12 (auth, Argon2id, e2e frontend). Pas de `mvn verify`/`npm run test:e2e`/CI verte datés pour PR12 dans cette mise à jour; conserver le statut non vérifié. |
+| 2026-12-15 | in progress | Nettoyage artefacts `frontend/dist-e2e-mock/**` | Suppression demandée dans le périmètre PR12; vérification finale CI/revue requise avant merge. |
 
 ## Phase gate
 

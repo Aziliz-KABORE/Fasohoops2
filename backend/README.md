@@ -9,7 +9,7 @@
 
 | Outil | Version minimale |
 |---|---|
-| JDK | 21 LTS (Temurin recommandé) |
+| JDK | 17 LTS (Temurin recommandé) |
 | Maven | 3.9+ (ou utiliser `./mvnw` inclus) |
 | Docker | 24+ |
 | Docker Compose | v2 |
@@ -201,8 +201,8 @@ Voir [.env.example](.env.example) pour la liste complète.
 
 | Domaine | Choix |
 |---|---|
-| Langage | Java 21 LTS |
-| Framework | Spring Boot 3.4 |
+| Langage | Java 17 LTS |
+| Framework | Spring Boot 3.5 |
 | Sécurité | Spring Security, JWT HS256, Argon2id (BCrypt coût 12 en repli), rotation du refresh token, CSRF |
 | Base de données | PostgreSQL 16, JPA/Hibernate, Flyway |
 | Temps réel | WebSocket + STOMP |

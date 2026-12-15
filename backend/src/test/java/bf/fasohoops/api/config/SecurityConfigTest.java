@@ -26,6 +26,9 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 @WebMvcTest(controllers = {SecurityProbeController.class, CsrfController.class})
 @Import({SecurityConfig.class, CorsConfig.class, JwtConfig.class})
 @ActiveProfiles("security-probe")
+@org.springframework.test.context.TestPropertySource(properties = {
+        "app.security.jwt.secret=test-only-signing-secret-at-least-32-bytes-long"
+})
 @DisplayName("SecurityConfig public endpoint policy")
 class SecurityConfigTest {
 

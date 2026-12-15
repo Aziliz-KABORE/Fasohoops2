@@ -14,6 +14,12 @@ spring:
       hibernate:
         format_sql: true
 
+app:
+  security:
+    jwt:
+      # Secret de développement local uniquement (non utilisable en production).
+      secret: ${JWT_SECRET:dev-local-only-secret-change-before-prod-32-bytes-min}
+
 # Exposer uniquement les endpoints d'observabilité nécessaires en développement.
 management:
   endpoints:

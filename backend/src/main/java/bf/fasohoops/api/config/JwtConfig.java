@@ -18,9 +18,17 @@ import java.nio.charset.StandardCharsets;
 @Configuration
 public class JwtConfig {
     @Bean
-    SecretKey jwtSecretKey(@Value("${app.security.jwt.secret}") String secret) {
+    SecretKey jwtSecretKey(@Value("${app.security.jwt.secret:}") String secret) {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException(
+                    "JWT_SECRET est obligatoire (secret de signature manquant). "
+                            + "Définissez JWT_SECRET avec au moins 32 octets.");
+        }
         byte[] key = secret.getBytes(StandardCharsets.UTF_8);
-        if (key.length < 32) throw new IllegalStateException("JWT_SECRET must contain at least 32 bytes");
+        if (key.length < 32) {
+            throw new IllegalStateException(
+                    "JWT_SECRET est trop court : minimum 32 octets requis pour HS256.");
+        }
         return new SecretKeySpec(key, "HmacSHA256");
     }
 

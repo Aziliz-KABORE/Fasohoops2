@@ -7,5 +7,6 @@
 export const API_BASE = '/api/v1' as const;
 
 export * from './auth.contract';
+export * from './consent.contract';
 export * from './players.contract';
 export * from './payments.contract';

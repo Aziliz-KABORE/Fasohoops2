@@ -99,9 +99,14 @@ public class AuthService {
     }
 
     public Account account(UUID id) {
-        return jdbc.queryForObject("SELECT id,email,full_name,role,validation_status FROM accounts WHERE id=?",
+        var rows = jdbc.query("SELECT id,email,full_name,role,validation_status FROM accounts WHERE id=?",
                 (rs, n) -> new Account(rs.getObject("id", UUID.class), rs.getString("email"), rs.getString("full_name"),
                         UserRole.valueOf(rs.getString("role")), ValidationStatus.valueOf(rs.getString("validation_status"))), id);
+        if (rows.isEmpty()) {
+            // Compte absent (session/token orphelin) : réponse contrôlée, pas de 500.
+            throw new AuthFailure(401, "ACCOUNT_NOT_FOUND", "Le compte associé à cette session est introuvable.");
+        }
+        return rows.get(0);
     }
 
     private IssuedSession issue(Account account, UUID family) {

@@ -10,7 +10,7 @@ import { OfflineBanner } from '@/shared/ui/OfflineBanner';
 
 const navLinks = [
   { to: ROUTES.players, label: 'Joueurs' },
-  { to: ROUTES.offers, label: 'Clubs' },
+  { to: ROUTES.login, label: 'Espace club' },
   { to: ROUTES.events, label: 'Événements' },
   { to: ROUTES.offers, label: 'Recrutement' },
 ];

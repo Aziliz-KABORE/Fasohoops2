@@ -5,7 +5,7 @@ Plateforme nationale de détection, de recrutement et de suivi du basketball bur
 ## Prerequisites
 
 - Node.js `24.11.1` and npm `>= 11` (`frontend/.nvmrc`)
-- JDK 21 and Maven Wrapper (`backend/mvnw.cmd`)
+- JDK 17 and Maven Wrapper (`backend/mvnw.cmd`)
 - Docker and Docker Compose for PostgreSQL and Testcontainers
 - Git and the repository hooks configured through `frontend/.husky`
 

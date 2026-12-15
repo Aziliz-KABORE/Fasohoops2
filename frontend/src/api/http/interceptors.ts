@@ -12,11 +12,13 @@ interface TokenBridge {
   onSessionExpired: () => void;
 }
 
-let bridge: TokenBridge = {
+const NOOP_BRIDGE: TokenBridge = {
   getAccessToken: () => null,
   setAccessToken: () => {},
   onSessionExpired: () => {},
 };
+
+let bridge: TokenBridge = NOOP_BRIDGE;
 
 let isRefreshing = false;
 let pendingQueue: Array<{
@@ -36,6 +38,8 @@ function flushQueue(error: unknown, token: string | null): void {
 }
 
 let interceptorsInstalled = false;
+let requestInterceptorId: number | null = null;
+let responseInterceptorId: number | null = null;
 
 export function setupHttpInterceptors(tokenBridge: TokenBridge): void {
   bridge = tokenBridge;
@@ -44,7 +48,7 @@ export function setupHttpInterceptors(tokenBridge: TokenBridge): void {
   }
   interceptorsInstalled = true;
 
-  axiosClient.interceptors.request.use((config) => {
+  requestInterceptorId = axiosClient.interceptors.request.use((config) => {
     const token = bridge.getAccessToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -52,7 +56,7 @@ export function setupHttpInterceptors(tokenBridge: TokenBridge): void {
     return config;
   });
 
-  axiosClient.interceptors.response.use(
+  responseInterceptorId = axiosClient.interceptors.response.use(
     (response) => response,
     async (error: AxiosError) => {
       const originalRequest = error.config as RetryableRequestConfig | undefined;
@@ -104,4 +108,24 @@ export function setupHttpInterceptors(tokenBridge: TokenBridge): void {
       }
     },
   );
+}
+
+/**
+ * Retire les intercepteurs et réinitialise l'état de refresh.
+ * Réservé aux tests et aux remontages : le flux applicatif continue d'utiliser setupHttpInterceptors.
+ */
+export function resetHttpInterceptors(): void {
+  if (requestInterceptorId !== null) {
+    axiosClient.interceptors.request.eject(requestInterceptorId);
+    requestInterceptorId = null;
+  }
+  if (responseInterceptorId !== null) {
+    axiosClient.interceptors.response.eject(responseInterceptorId);
+    responseInterceptorId = null;
+  }
+
+  interceptorsInstalled = false;
+  isRefreshing = false;
+  flushQueue(new Error('Intercepteurs HTTP réinitialisés'), null);
+  bridge = NOOP_BRIDGE;
 }

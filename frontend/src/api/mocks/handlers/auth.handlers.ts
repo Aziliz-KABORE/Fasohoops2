@@ -31,7 +31,15 @@ export const authHandlers = [
     });
   }),
 
-  http.post(`${API_BASE}${AUTH_ENDPOINTS.refresh}`, () => {
+  http.post(`${API_BASE}${AUTH_ENDPOINTS.refresh}`, ({ request }) => {
+    const cookieHeader = request.headers.get('cookie') ?? '';
+    if (/(?:^|;\s*)refresh_token=[^;]+/.test(cookieHeader)) {
+      return HttpResponse.json({
+        accessToken: 'mock-refreshed-jwt-usr-player-1',
+        user: mockUsers[0],
+      });
+    }
+
     return HttpResponse.json(
       {
         status: 401,

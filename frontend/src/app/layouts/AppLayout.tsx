@@ -2,6 +2,7 @@ import { LogOut, MessageSquare, Moon, Sun, User, Users } from 'lucide-react';
 import { Link, Outlet } from 'react-router-dom';
 import { useAuthSession } from '@/app/providers';
 import { ROUTES, getHomeRouteForRole } from '@/app/routes';
+import { logoutApi } from '@/features/auth/api/authApi';
 import { useTheme } from '@/shared/hooks/useTheme';
 import { fr } from '@/shared/i18n/fr';
 import { Badge } from '@/shared/ui/Badge';
@@ -12,6 +13,16 @@ import { OfflineBanner } from '@/shared/ui/OfflineBanner';
 export function AppLayout() {
   const { user, clearSession } = useAuthSession();
   const { theme, toggleTheme } = useTheme();
+
+  const handleLogout = async () => {
+    try {
+      await logoutApi();
+    } catch {
+      // Même si le POST /auth/logout échoue, la session locale doit être nettoyée.
+    } finally {
+      clearSession();
+    }
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-surface-light dark:bg-[#0B0F19]">
@@ -40,7 +51,7 @@ export function AppLayout() {
                 <span className="hidden sm:inline">{fr.nav.messages}</span>
               </Button>
             </Link>
-            <Button variant="outline" onClick={clearSession}>
+            <Button variant="outline" onClick={() => void handleLogout()}>
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">{fr.nav.logout}</span>
             </Button>

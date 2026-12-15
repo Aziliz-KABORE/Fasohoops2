@@ -48,13 +48,20 @@ management:
 springdoc:
   api-docs:
     path: /v3/api-docs
-    enabled: true
+    enabled: ${OPENAPI_ENABLED:true}
   swagger-ui:
     path: /swagger-ui.html
-    enabled: true
+    enabled: ${SWAGGER_UI_ENABLED:true}
     operations-sorter: method
     tags-sorter: alpha
   show-actuator: false
+
+# Sentry — désactivé par défaut en local/test ; activer via SENTRY_DSN en prod
+sentry:
+  dsn: ${SENTRY_DSN:}
+  enabled: ${SENTRY_ENABLED:false}
+  send-default-pii: false
+  traces-sample-rate: ${SENTRY_TRACES_SAMPLE_RATE:0.0}
 
 # Config applicative personnalisée
 app:
@@ -62,7 +69,8 @@ app:
     cookie:
       secure: ${COOKIE_SECURE:false}
     jwt:
-      secret: ${JWT_SECRET:local-dev-only-secret-change-me-32-bytes-minimum}
+      # Aucun secret par défaut : fournir JWT_SECRET (>= 32 octets) via env/.env.
+      secret: ${JWT_SECRET:}
       issuer: ${JWT_ISSUER:https://api.fasohoops.bf}
       access-token-ttl: ${JWT_ACCESS_TTL:PT15M}
     refresh-token-ttl: ${REFRESH_TOKEN_TTL:P30D}

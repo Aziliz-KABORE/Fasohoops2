@@ -35,15 +35,17 @@ management:
 # Sentry — DSN injecté via variable d'environnement, aucune PII envoyée
 sentry:
   dsn: ${SENTRY_DSN:}
+  enabled: ${SENTRY_ENABLED:true}
   send-default-pii: false
   traces-sample-rate: ${SENTRY_TRACES_SAMPLE_RATE:0.1}
 
-# Désactiver Swagger en prod
+# OpenAPI désactivé par défaut en prod (surface d'attaque). Activer explicitement
+# via OPENAPI_ENABLED=true seulement si un besoin contrôlé l'exige.
 springdoc:
   api-docs:
-    enabled: false
+    enabled: ${OPENAPI_ENABLED:false}
   swagger-ui:
-    enabled: false
+    enabled: ${SWAGGER_UI_ENABLED:false}
 
 logging:
   level:
