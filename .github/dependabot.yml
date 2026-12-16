@@ -1,6 +1,17 @@
 version: 2
 updates:
 
+  # ---- Dépendances npm (frontend) ----
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+    labels:
+      - dependencies
+    open-pull-requests-limit: 10
+
   # ---- Dépendances Maven (backend) ----
   - package-ecosystem: maven
     directory: /backend
@@ -12,6 +23,11 @@ updates:
       - dependencies
       - java
     open-pull-requests-limit: 10
+    ignore:
+      - dependency-name: "org.springframework.boot:*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.springdoc:*"
+        update-types: ["version-update:semver-major"]
     groups:
       spring-boot:
         patterns:
@@ -31,4 +47,3 @@ updates:
     labels:
       - dependencies
       - github-actions
-
