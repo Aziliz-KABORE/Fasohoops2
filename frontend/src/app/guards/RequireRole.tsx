@@ -4,7 +4,7 @@ import { useAuthSession } from '@/app/providers';
 import { ROUTES } from '@/app/routes';
 import { fr } from '@/shared/i18n/fr';
 
-export function RequireRole({ allowedRoles, children }: { allowedRoles: readonly UserRole[]; children?: ReactNode }) {
+export function RequireRole({ allowedRoles, children: _children }: { allowedRoles: readonly UserRole[]; children?: ReactNode }) {
   const { user, isLoadingSession } = useAuthSession();
 
   if (isLoadingSession) {
