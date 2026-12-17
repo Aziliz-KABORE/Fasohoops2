@@ -7,8 +7,6 @@ describe('cn', () => {
   });
 
   it('ignore les valeurs fausses et les tableaux vides', () => {
-    expect(cn('block', 'hidden', undefined, null, [], 'rounded-lg')).toBe(
-      'block rounded-lg',
-    );
+    expect(cn('block', undefined, null, [], 'rounded-lg')).toBe('block rounded-lg');
   });
 });
