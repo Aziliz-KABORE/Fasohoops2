@@ -2,8 +2,9 @@ package bf.fasohoops.api;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * Classe de base pour tous les tests d'intégration.
@@ -16,16 +17,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * à chaque démarrage du conteneur.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureTestRestTemplate
 @ActiveProfiles("test")
-@Testcontainers
+@Import(PostgresTestContainerConfiguration.class)
 public abstract class AbstractIntegrationTest {
-
-    @org.testcontainers.junit.jupiter.Container
-    @org.springframework.boot.testcontainers.service.connections.ServiceConnection
-    static final org.testcontainers.containers.PostgreSQLContainer<?> POSTGRES =
-            new org.testcontainers.containers.PostgreSQLContainer<>("postgres:16-alpine")
-                    .withDatabaseName("fasohoops_test")
-                    .withUsername("test_user")
-                    .withPassword("test_password");
 }
 

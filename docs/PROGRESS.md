@@ -1,86 +1,86 @@
-# Avancement du projet — FasoHoops.BF
+# FasoHoops progress
 
-> Seule source de vérité de l'avancement. À lire en début de chaque session.
->
-> Légende : `✅` vérifié (sortie réelle collée) · `🟡` écrit non vérifié · `🔄` en cours · `⏳` à faire · `⛔` bloqué
+This file is the project source of truth. Statuses are: `✅ verified`, `written, not verified`, `in progress`, `⏳ to do`, and `⛔ blocked`. No item is ✅ without a command, date, and result recorded here. Do not move to the next phase without the owner's `OK`.
 
-## Tableau récapitulatif des étapes
+## Roadmap
 
-| Étape | Libellé | Statut | Date | Commit | Tag |
-|---|---|---|---|---|---|
-| 0 | Compréhension & cadrage | ✅ | 2026-12-04 | — | — |
-| 1 | Arborescence frontend & docs | ✅ | 2026-12-04 | — | — |
-| 2 | Configuration, outillage & test de fumée | 🟡 | 2026-12-04 | — | — |
-| 3 | Couche fondation (HTTP, auth mémoire, UI, layout) | ⏳ | — | — | — |
-| 4 | Verticale joueurs (annuaire, filtres, fiche) | ⏳ | — | — | — |
-| 5 | Autres fonctionnalités métier | ⏳ | — | — | — |
-| 6 | Docker, nginx & CI/CD | ⏳ | — | — | — |
+| Phase            | Scope                                                                                                      | Status      | Evidence / remaining work                                                                                                                                                                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A1 Stabilization | Docs, Git governance, CODEOWNERS, CI audit, mock E2E, backend verification                                 | in progress | Workflow durci et migration Boot 4 poussés (`f8bf3c6`, `d5a78e8`). Frontend, backend/Testcontainers et Trivy ont réussi au run 50073152350. NVD_API_KEY ajouté ensuite; le scan OWASP a trouvé les CVE dans Swagger UI. Correctif en cours : retirer Swagger UI, garder `/v3/api-docs`, et réessayer le build Docker en cas de 429 Maven Central. Revue indépendante et vérification CI restent à faire. |
+| A2 Auth security | Rate limits, trusted-proxy IP handling, progressive delay, production JWT validation, register MSW handler | ⏳ to do    | Requires explicit A1 approval.                                                                                                                                                                                                                                     |
+| B Players        | Paginated API, detail, `/me`, privacy rules, real frontend integration                                     | ⏳ to do    | No backend player controller.                                                                                                                                                                                                                                      |
+| C Clubs          | Clubs, rosters, offers, applications, admin validations                                                    | ⏳ to do    | Current club page is a prototype.                                                                                                                                                                                                                                  |
+| D Guardian       | Consent, masking, messaging                                                                                | ⏳ to do    | No implementation.                                                                                                                                                                                                                                                 |
+| E Events         | Events and notifications                                                                                   | ⏳ to do    | No implementation.                                                                                                                                                                                                                                                 |
+| F Subscriptions  | CinetPay redirect, status return, `Idempotency-Key`                                                        | ⏳ to do    | Contract only.                                                                                                                                                                                                                                                     |
+| G Statistics     | Statistics APIs and UI                                                                                     | ⏳ to do    | No implementation.                                                                                                                                                                                                                                                 |
+| H Hardening      | Docker, nginx headers, real-backend E2E, axe-core, tags, deployment, blocking scans                        | ⏳ to do    | Not started.                                                                                                                                                                                                                                                       |
 
----
+## Current truth
 
-## Détail par étape
+- Auth routes exist in `backend/src/main/java/bf/fasohoops/api/auth/AuthController.java`; owner-provided `mvn verify` is ✅ verified (2026-12-05, Temurin/OpenJDK 21.0.13.102, 20 tests, 0 failures).
+- The home route renders the existing home page through Next App Router; product completion remains ⏳ to do.
+- Player pages use MSW contracts, but no backend player controller exists; Phase B is ⏳ to do.
+- Fonts are Instrument Serif and Plus Jakarta Sans, as declared in `frontend/package.json`.
+- Active consolidation PR is **PR12** (`tranche-0/stack-alignment`); PR10 (`test/e2e-foundation`) was closed and its fixes are carried into PR12 (2026-12-15). Workflow changes are in `f8bf3c6`, and Spring Boot 4 migration is pushed in `d5a78e8`.
+- Backend target is **Java 17 + Spring Boot 4.0.10** per ADR-004. Frontend target is **Next.js 16 App Router + React 19** per ADR-003; Vite remains only for Vitest.
 
-### Étape 0 — Compréhension & cadrage (`✅`)
-- [x] Audit du dépôt (`backend/` à l'étape 0, `frontend/` vierge, `docs/`).
-- [x] Validation des 10 décisions d'architecture (préfixe `/api/v1`, contrat EN, URLs FR, auth mémoire + cookie, CinetPay, TS strict, React Router v6).
+## Owner-provided evidence — 2026-12-05
 
-### Étape 1 — Arborescence frontend & docs (`✅`)
-- [x] Arborescence complète définie (`src/app`, `src/api/{contract,http,mocks}`, `src/shared/{ui,lib,hooks,i18n}`, `src/features/*`).
-- [x] [`docs/frontend-architecture.md`](frontend-architecture.md) rédigé (règles sécurité mineurs, MSW, token `#token=`, CSP, budget < 200 Ko, couverture 80 %).
-- [x] [`docs/backend-requirements.md`](backend-requirements.md) rédigé (CORS/CSRF `SameSite=Strict`, endpoints `@status PLAN`, divergence CinetPay vs LigdiCash).
+| Command                                                                  | Result                                                                                                                                                            |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `java -version`                                                          | ✅ verified — Temurin/OpenJDK 21.0.13.102.                                                                                                                        |
+| `docker version`, `docker ps`                                            | ✅ verified — Docker Desktop 4.96.3, Engine 29.9.2, API 1.56; daemon available.                                                                                   |
+| `./mvnw.cmd -B verify` from `backend/`                                   | ✅ verified — 20 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS`.                                                                                         |
+| `npm run test:e2e` from `frontend/`                                      | ✅ verified — `E2E_EXIT=0`; 2 mock tests passed.                                                                                                                  |
+| `npm audit --omit=dev` from `frontend/`                                  | ✅ verified — `AUDIT_EXIT=0`; found 0 vulnerabilities.                                                                                                            |
+| `gitleaks detect --source . --log-opts="--all" --redact`                 | ✅ verified — 26 commits scanned; no leaks found.                                                                                                                 |
+| `git config core.autocrlf`                                               | ✅ verified — `true`.                                                                                                                                             |
+| `gh repo view Aziliz-KABORE/Fasohoops2 --json visibility -q .visibility` | ⛔ blocked on 2026-12-05 — `gh` was not recognized. GitHub Actions API later reported the repository as public (2026-12-17); confirm that this is intended.       |
+| `git branch -vv`, merge-base, and graph commands                         | ✅ verified — `dev` is 3 commits ahead of origin; `docs/product-decisions` is 5 commits ahead of origin; `test/e2e-foundation` contains the auth and E2E commits. |
 
-### Étape 2 — Configuration, outillage & test de fumée (`🟡`)
-- [x] Dépendances runtime (84 paquets) et devDependencies (514 paquets) installées avec `@eslint/js@9` et `@types/node`.
-- [x] Worker MSW initialisé dans `frontend/public/mockServiceWorker.js`.
-- [x] Fichiers corrigés (2 bis) : `tsconfig.json` / `tsconfig.node.json` sans `references` ni `baseUrl`, `vite.config.ts` Vite 8 (`rolldownOptions` + `codeSplitting` + `stripMswFromDist` prod only + mode `e2e`), `.size-limit.json` (somme des chunks initiaux), `.env.e2e`, `src/index.css` (`latin-400..700.css`, `font-weight: 400`), Husky hors racine Git.
-- [ ] Vérification des commandes après corrections 2 bis (`npm run typecheck`, `lint`, `test`, `build`, `size`, `build:e2e`, `git config core.hooksPath`, test hooks).
+## Test database topology
 
-### Étape 3 à 6 (`⏳`)
-- [ ] Étape 3 : `src/api/http/*`, `src/api/contract/*`, `src/api/mocks/*`, `src/shared/*`, `src/app/*`.
-- [ ] Étape 4 : `features/players` complète + tests RTL/MSW.
-- [ ] Étape 5 : `home`, `auth`, `clubs`, `coaches`, `agents`, `guardian`, `applications`, `events`, `stats`, `payments`, `messages`, `notifications`, `admin`.
-- [ ] Étape 6 : `frontend/Dockerfile`, `frontend/nginx.conf`, `docker-compose.yml` racine, `.github/workflows/ci.yml` racine.
+`ApplicationContextTest`, `FlywayMigrationIntegrationTest`, and `HealthCheckIntegrationTest` use the shared static PostgreSQL 16 Testcontainer through `@ServiceConnection`. `AuthPersistenceIntegrationTest` imports the same configuration directly. The test profile does not depend on an external datasource variable. The owner-provided 20-test `mvn verify` result verifies this wiring.
 
----
+Docker is mandatory for these Testcontainers tests. A standalone PostgreSQL service is not a substitute for the Testcontainers runtime.
 
-## Décisions figées
+Testcontainers 1.21.4 is in `backend/pom.xml`. The Docker 29 compatibility conclusion is based on the Testcontainers release notes and the owner-provided `mvn verify` success, not memory. The isolated bump did not change Spring Boot or springdoc.
 
-- Préfixe `/api/v1` (`API_BASE = '/api/v1'`), proxy Vite `/api -> http://localhost:8080`.
-- Contrat API en anglais, URLs navigateur et UI en français (`src/shared/i18n/fr.ts`).
-- Auth : access token en mémoire uniquement + cookie `refresh_token` `HttpOnly; Secure; SameSite=Strict` + file d'attente 401.
-- Paiement : redirection CinetPay + `/paiement/retour` (polling API + `Idempotency-Key`), `cinetpayRedirect = true`, `otpDirect = false`.
-- TypeScript strict + `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes = false`, couple `zod@3` + `@hookform/resolvers@3`.
-- React Router v6, Tailwind 3.4, ESLint 9 flat config (`@eslint/js@9`), pas de PWA.
-- Détails complets : [`docs/frontend-architecture.md`](frontend-architecture.md) et [`docs/backend-requirements.md`](backend-requirements.md).
+## E2E topology
 
----
+- Mock projects use port 4174 and run with `NEXT_PUBLIC_ENABLE_MOCKS=true`.
+- Real projects use port 4173 and are included only when `E2E_REAL_BACKEND=1`.
+- `reuseExistingServer=false` is configured.
+- Native Playwright `webServer` commands are used; `check-port.mjs` only provides a clearer port-conflict message.
+- Production build runs the MSW worker cleanup before `next build`; final check on 2026-12-17: `public/mockServiceWorker.js` absent and `grep` found no `msw/browser` or `setupWorker` in `.next/static/chunks` or `.next/server/app`.
 
-## Problèmes rencontrés et correctifs
+## A1 remaining
 
-| Date | Problème | Cause | Correctif appliqué |
-|---|---|---|---|
-| 2026-12-04 | `ERESOLVE` sur `@eslint/js` | `@eslint/js@10.0.1` requiert `eslint@^10` alors que `eslint@9` est imposé | Installation explicite de `@eslint/js@9` (`9.39.5`) |
-| 2026-12-04 | `TS6305`, `TS6306`, `TS6310`, `TS5101` | `references` vers `tsconfig.node.json` sans `composite`, configs incluses dans `tsconfig.json`, `baseUrl` déprécié en TS 6 | Séparation nette `tsconfig.json` (`src/` uniquement, sans `baseUrl` ni `references`) et `tsconfig.node.json` (`configs` + `e2e/`) |
-| 2026-12-04 | ESLint `@typescript-eslint/no-deprecated` sur `vite.config.ts` | Vite 8 utilise `rolldownOptions.output.codeSplitting` au lieu de `rollupOptions.output.manualChunks` | Migration vers `rolldownOptions.output.codeSplitting.groups` |
+- Mock E2E and blocking PR security scans are included in the pushed CI workflow. Run 50066721141 passed Frontend CI (including mock E2E/build) and Backend CI, but failed OWASP and Trivy against Boot 3.5.16 dependencies. The Spring Boot 4.0.10 migration compiles production and test sources; command `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 PATH=/usr/lib/jvm/java-21-openjdk-amd64/bin:$PATH SPRING_PROFILES_ACTIVE=test ./mvnw -B -Dtest=AuthControllerTest,SecurityConfigTest,Argon2PasswordEncoderTest,ApiErrorContractTest test` passed 12 tests (0 failures/errors) on 2026-12-17. Full Testcontainers tests cannot run locally because no Docker daemon is available; CI verification is pending.
+- Run `50073152350` passed Frontend CI, Backend CI with Docker/Testcontainers, and Docker Build & Trivy. OWASP is still running because the `NVD_API_KEY` secret is absent; the workflow is being updated to fail quickly with setup instructions instead of waiting on public NVD rate limits. This scan is not verified yet.
+- The owner added `NVD_API_KEY`; the subsequent OWASP scan used it and found CVEs in Swagger UI 5.36.0/DOMPurify. The owner approved removing the UI while keeping `/v3/api-docs`. Springdoc is updated to 3.3.0/API starter, and Docker build retries transient Maven Central 429 responses. These changes are being tested; no green status is claimed yet.
+- Run a staged-content and full-history gitleaks gate before every push.
+- Confirm whether the verified public repository visibility is intended.
+- Consolidation PR10 -> PR12: PR10 fermée, correctifs portés dans PR12 (décision utilisateur 2026-12-15, voir `docs/decisions/ADR-002-consolidation-pr.md`). Garder une seule PR ouverte pour cette tranche.
+- PR12 pre-merge evidence still missing: CI verte for the hardened workflow, independent human review, and dated command evidence for backend/security fixes.
+- Do not start A2 without the owner's `OK`.
 
----
+## Journal de bord (suivi)
 
-## Dernières vérifications réelles
+| Date       | Statut                | Élément                                                 | Preuve / note                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------- | --------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-15 | in progress           | Consolidation PR10 -> PR12                              | PR10 fermée; correctifs portés dans PR12. Décision de regroupement validée par l'utilisateur (2026-12-15). Aucune publication GitHub / commit / push effectué par cet agent.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| 2026-12-15 | written, not verified | Alignement stack cible MVP Java 17 / Spring Boot 3.5.16 | Alignement documenté/ciblé dans PR12 selon ADR-001 et cahier des charges. Aucune commande de build/test CI enregistrée dans cette mise à jour doc.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 2026-12-15 | written, not verified | Intégration Sentry backend                              | Configuration portée dans PR12; exécution non vérifiée par commande enregistrée ici.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 2026-12-15 | written, not verified | Socle auth Argon2id + fondation auth/E2E frontend       | Travaux de correctif/socle portés dans PR12 (auth, Argon2id, e2e frontend). Pas de `mvn verify`/`npm run test:e2e`/CI verte datés pour PR12 dans cette mise à jour; conserver le statut non vérifié.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 2026-12-15 | in progress           | Nettoyage artefacts `frontend/dist-e2e-mock/**`         | Suppression demandée dans le périmètre PR12; vérification finale CI/revue requise avant merge.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 2026-12-17 | in progress           | Migration frontend vers Next.js 16 App Router           | Implémentation avec routes App Router, React 19, retrait React Router, rewrite API et ADR-003. Node v24.22.3: `npm run lint` exit 0 (3 avertissements); `npm run typecheck` exit 0; `npm test` 11 fichiers / 22 tests passés; E2E mock 2 scénarios passés avec assertions que le contrôleur MSW est actif et toutes les réponses `/api` proviennent du Service Worker; aucun log proxy/ECONNREFUSED après correction; `npm run build` exit 0, 21 routes; `npm run size` exit 0, plus grosse route 234.0 KiB gzip, budget 250 KiB respecté; `npm audit --omit=dev` 0 vulnérabilité; worker absent de `public/` et aucun import worker trouvé dans bundles serveur/client; `git diff --check` exit 0. Le test renforcé a révélé le double appel `worker.start()` sous React Strict Mode; démarrage rendu idempotent et l'interface démo bloque maintenant si MSW échoue. PR12 distante reste sur l'ancien SHA d2d5af3; vérifier la nouvelle exécution CI GitHub après publication du commit. |
+| 2026-12-17 | verified              | Migration frontend vers Next.js 16 App Router           | Commit `31ac3e1` poussé sur PR12; workflow CI 50063868972 réussi (Frontend CI + Build & Test). Le ruleset existant ne rendait pas `Frontend CI` requis et les scans OWASP/Trivy étaient ignorés sur PR; les changements CI locaux rendent E2E et scans bloquants et agrègent leur résultat dans le check requis `Build & Test`. La nouvelle configuration doit encore passer en CI distante.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| 2026-12-17 | in progress           | Migration backend vers Spring Boot 4.0.10               | ADR-004 accepté par le propriétaire. `JAVA_HOME=...21... SPRING_PROFILES_ACTIVE=test ./mvnw -B -Dtest=AuthControllerTest,SecurityConfigTest,Argon2PasswordEncoderTest,ApiErrorContractTest test` : 12 tests passés, BUILD SUCCESS. `./mvnw -B clean verify` compile sources + tests mais échoue aux tests Testcontainers parce qu'aucun daemon Docker n'est disponible localement. Build complet, intégrations, scan OWASP et Trivy à confirmer en CI après publication; NVD_API_KEY n'est pas encore configurée. |
+| 2026-12-17 | in progress           | Migration backend vers Spring Boot 4.0.10               | ADR-004 accepté. Les 12 tests ciblés passent localement; la suite complète locale atteint les tests d'intégration mais requiert Docker. Commit `d5a78e8` poussé. Run CI `50073152350` : Frontend CI, Backend CI/Testcontainers et Trivy réussis; OWASP reste en cours car NVD_API_KEY manque. |
+| 2026-12-17 | in progress           | Suppression de Swagger UI vulnérable et reprise Maven    | Décision utilisateur : supprimer Swagger UI, garder `/v3/api-docs`. Springdoc 3.3.0 API starter confirmé; artefact exécutable emballé sans `swagger-ui` (seuls les modules swagger-core/annotations/models sont présents). Vérification ciblée : 12 tests passés, 0 échec; YAML CI valide et `git diff --check` propre. Le build Docker réessaiera trois fois; contrôle OWASP et CI distante à vérifier après push. |
 
-| Commande | Date | Résultat |
-|---|---|---|
-| `npm ls eslint @eslint/js` | 2026-12-04 | ✅ `eslint@9.39.5` et `@eslint/js@9.39.5` (une seule version 9.x) |
-| `npm run typecheck` | 2026-12-04 | ✅ `0` erreur (`tsconfig.json` + `tsconfig.node.json`) |
-| `npm run lint` | 2026-12-04 | ✅ `0` erreur, `0` avertissement |
-| `npm run test` | 2026-12-04 | ✅ `1 passed (1)` (`src/main.test.tsx`) |
-| `npm run build` | 2026-12-04 | ✅ `dist/` généré sans `mockServiceWorker.js` |
-| `npm run size` | 2026-12-04 | ✅ `45.38 kB gzipped` (< 200 kB) |
-| `npm run build:e2e` | 2026-12-04 | ✅ `dist-e2e/` généré avec `mockServiceWorker.js` |
-| `npm audit --omit=dev` | 2026-12-04 | ⚠️ 3 vulnérabilités (`react-router` / `zod`) analysées — aucune mise à jour breaking sans accord |
-| `npm run prepare` + test hooks Husky | 2026-12-04 | 🟡 À valider par le développeur (hooks hors racine Git) |
+## Phase gate
 
----
-
-## Prochaine action
-
-Exécuter la batterie de vérifications de l'Étape 2 bis (typecheck, lint, test, build, size, build:e2e, prepare Husky + test des hooks), coller les sorties pour passer l'Étape 2 à `✅`, puis démarrer l'Étape 3.
+Phase A1 remains **in progress**. A2 is not started.

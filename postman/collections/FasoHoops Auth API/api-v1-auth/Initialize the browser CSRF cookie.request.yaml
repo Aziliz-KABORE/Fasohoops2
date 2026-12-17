@@ -1,0 +1,17 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/v1/auth/csrf"
+method: GET
+headers:
+  Accept: application/json
+settings: {}
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('CSRF bootstrap succeeds', () => pm.response.to.have.status(200));
+      const body = pm.response.json();
+      pm.expect(body.token).to.be.a('string').and.not.empty;
+      pm.collectionVariables.set('csrfToken', body.token);
+examples: ./.resources/Initialize the browser CSRF cookie.resources/examples
+order: 1000

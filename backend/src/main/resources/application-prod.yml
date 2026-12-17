@@ -28,13 +28,22 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+  metrics:
+    tags:
+      application: ${spring.application.name}
 
-# Désactiver Swagger en prod
+# Sentry — DSN injecté via variable d'environnement, aucune PII envoyée
+sentry:
+  dsn: ${SENTRY_DSN:}
+  enabled: ${SENTRY_ENABLED:true}
+  send-default-pii: false
+  traces-sample-rate: ${SENTRY_TRACES_SAMPLE_RATE:0.1}
+
+# OpenAPI désactivé par défaut en prod (surface d'attaque). Activer explicitement
+# via OPENAPI_ENABLED=true seulement si un besoin contrôlé l'exige.
 springdoc:
   api-docs:
-    enabled: false
-  swagger-ui:
-    enabled: false
+    enabled: ${OPENAPI_ENABLED:false}
 
 logging:
   level:
@@ -43,4 +52,11 @@ logging:
   pattern:
     # Pas de donnée personnelle dans les logs
     console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+app:
+  security:
+    cookie:
+      secure: ${COOKIE_SECURE:true}
+    jwt:
+      secret: ${JWT_SECRET}
 

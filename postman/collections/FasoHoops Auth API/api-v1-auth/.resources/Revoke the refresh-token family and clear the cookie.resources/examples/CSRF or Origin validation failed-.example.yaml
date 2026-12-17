@@ -1,0 +1,46 @@
+$kind: http-example
+name: CSRF or Origin validation failed.
+request:
+  url: "{{baseUrl}}/api/v1/auth/logout"
+  method: POST
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+    - key: Origin
+      value: http://localhost:3000
+      disabled: false
+      description: (Required) Must exactly match a configured CORS origin.
+    - key: Accept
+      value: application/problem+json
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 403
+  statusText: Forbidden
+  headers:
+    Content-Type: application/problem+json
+  body:
+    type: json
+    content: |-
+      {
+        "type": "https://OsaYLbPHQeHipYbJKFnxtEh.olqxAoZ",
+        "title": "string",
+        "status": 1171,
+        "code": "string",
+        "detail": "string",
+        "instance": "string",
+        "timestamp": "1952-05-08T16:47:58.743Z",
+        "violations": [
+          {
+            "field": "string",
+            "message": "string"
+          },
+          {
+            "field": "string",
+            "message": "string"
+          }
+        ]
+      }
+order: 3000

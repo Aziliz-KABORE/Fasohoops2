@@ -1,0 +1,42 @@
+$kind: http-example
+name: Authentication is missing or invalid.
+request:
+  url: "{{baseUrl}}/api/v1/auth/me"
+  method: GET
+  headers:
+    - key: Authorization
+      value: Bearer <token>
+      description: "Added as a part of security scheme: bearer"
+    - key: Accept
+      value: application/problem+json
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 401
+  statusText: Unauthorized
+  headers:
+    Content-Type: application/problem+json
+  body:
+    type: json
+    content: |-
+      {
+        "type": "https://OsaYLbPHQeHipYbJKFnxtEh.olqxAoZ",
+        "title": "string",
+        "status": 1171,
+        "code": "string",
+        "detail": "string",
+        "instance": "string",
+        "timestamp": "1952-05-08T16:47:58.743Z",
+        "violations": [
+          {
+            "field": "string",
+            "message": "string"
+          },
+          {
+            "field": "string",
+            "message": "string"
+          }
+        ]
+      }
+order: 2000

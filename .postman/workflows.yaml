@@ -1,0 +1,4 @@
+workflows:
+  syncSpecToCollection:
+    - spec: ../postman/specs/fasohoops-auth.yaml
+      collection: ../postman/collections/FasoHoops Auth API

@@ -1,0 +1,6 @@
+$kind: collection
+description: Authentication and session contract for the FasoHoops web client. Access JWTs are returned only in response bodies and kept in memory by the client. Rotating refresh tokens are stored only in an HttpOnly cookie. All state-changing routes require the CSRF cookie bootstrap and X-XSRF-TOKEN header.
+variables:
+  baseUrl: http://localhost:8080
+  csrfToken: ""
+  bearerToken: ""

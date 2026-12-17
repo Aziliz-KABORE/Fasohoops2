@@ -4,8 +4,11 @@ node_modules/
 .pnp.js
 
 # Build & reports
+.next/
+out/
 dist/
 dist-e2e/
+dist-e2e-mock/
 dist-ssr/
 coverage/
 reports/
@@ -18,6 +21,7 @@ test-results/
 .env.local
 .env.*.local
 !.env.example
+public/mockServiceWorker.js
 
 # Logs & OS
 *.log

@@ -1,0 +1,39 @@
+$kind: http-example
+name: Email already registered.
+request:
+  url: "{{baseUrl}}/api/v1/auth/register"
+  method: POST
+  headers:
+    - key: X-XSRF-TOKEN
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+    - key: Accept
+      value: application/problem+json
+  body:
+    type: json
+    content: |-
+      {
+        "email": "joueur@example.test",
+        "password": "example-password-123",
+        "fullName": "Awa Sawadogo",
+        "role": "PLAYER",
+        "city": "Ouagadougou"
+      }
+response:
+  statusCode: 409
+  statusText: Conflict
+  headers:
+    Content-Type: application/problem+json
+  body:
+    type: json
+    content: |-
+      {
+        "type": "https://fasohoops.bf/errors/account-conflict",
+        "title": "Compte déjà existant",
+        "status": 409,
+        "code": "EMAIL_ALREADY_REGISTERED",
+        "detail": "Un compte est déjà associé à cette adresse e-mail.",
+        "instance": "/api/v1/auth/register",
+        "timestamp": "2026-12-04T12:00:00Z"
+      }
+order: 3000

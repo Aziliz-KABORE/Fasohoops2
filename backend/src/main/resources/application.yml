@@ -44,22 +44,33 @@ management:
       probes:
         enabled: true
 
-# OpenAPI / Swagger UI
+# Contrat OpenAPI JSON (l'interface Swagger UI n'est pas incluse)
 springdoc:
   api-docs:
     path: /v3/api-docs
-    enabled: true
-  swagger-ui:
-    path: /swagger-ui.html
-    enabled: true
-    operations-sorter: method
-    tags-sorter: alpha
+    enabled: ${OPENAPI_ENABLED:true}
   show-actuator: false
+
+# Sentry — désactivé par défaut en local/test ; activer via SENTRY_DSN en prod
+sentry:
+  dsn: ${SENTRY_DSN:}
+  enabled: ${SENTRY_ENABLED:false}
+  send-default-pii: false
+  traces-sample-rate: ${SENTRY_TRACES_SAMPLE_RATE:0.0}
 
 # Config applicative personnalisée
 app:
+  security:
+    cookie:
+      secure: ${COOKIE_SECURE:false}
+    jwt:
+      # Aucun secret par défaut : fournir JWT_SECRET (>= 32 octets) via env/.env.
+      secret: ${JWT_SECRET:}
+      issuer: ${JWT_ISSUER:https://api.fasohoops.bf}
+      access-token-ttl: ${JWT_ACCESS_TTL:PT15M}
+    refresh-token-ttl: ${REFRESH_TOKEN_TTL:P30D}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:3001}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,http://localhost:4173,http://127.0.0.1:4173}
   api:
     prefix: /api/v1
 

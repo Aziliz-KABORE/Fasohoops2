@@ -1,6 +1,18 @@
 version: 2
 updates:
 
+  # ---- Dépendances npm (frontend) ----
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+    labels:
+      - dependencies
+      - javascript
+    open-pull-requests-limit: 10
+
   # ---- Dépendances Maven (backend) ----
   - package-ecosystem: maven
     directory: /backend

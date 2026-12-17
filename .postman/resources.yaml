@@ -1,0 +1,5 @@
+workspace:
+  id: ""
+resourceNameMappings:
+  specs:
+    - ../postman/specs/fasohoops-auth.yaml: FasoHoops Auth API

@@ -7,6 +7,16 @@ spring:
     hibernate:
       ddl-auto: validate
 
+# Pas d'envoi Sentry pendant les tests
+sentry:
+  enabled: false
+  dsn: ""
+
+app:
+  security:
+    jwt:
+      secret: test-only-signing-secret-at-least-32-bytes-long
+
   flyway:
     enabled: true
     baseline-on-migrate: false

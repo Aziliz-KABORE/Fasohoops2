@@ -9,7 +9,7 @@
 
 | Outil | Version minimale |
 |---|---|
-| JDK | 21 LTS (Temurin recommandé) |
+| JDK | 17 LTS (Temurin recommandé) |
 | Maven | 3.9+ (ou utiliser `./mvnw` inclus) |
 | Docker | 24+ |
 | Docker Compose | v2 |
@@ -46,11 +46,7 @@ curl -s http://localhost:8080/actuator/health
 # Attendu : {"status":"UP"}
 ```
 
-### 4. Explorer l'API (Swagger UI)
-
-Ouvrir **http://localhost:8080/swagger-ui.html**
-
-### 5. Exporter le contrat OpenAPI pour le frontend
+### 4. Exporter le contrat OpenAPI pour le frontend
 
 ```bash
 curl -s http://localhost:8080/v3/api-docs -o openapi.json
@@ -94,10 +90,10 @@ backend/
 ├── src/main/java/bf/fasohoops/api/
 │   ├── FasohoopsApiApplication.java   # Point d'entrée
 │   ├── common/
-│   │   ├── error/                     # RFC 7807 — format d'erreur uniforme
+│   │   ├── error/                     # RFC 9457 — format d'erreur uniforme
 │   │   └── pagination/                # PageResponse<T>
 │   ├── config/
-│   │   ├── SecurityConfig.java        # Spring Security (JWT à l'étape 1)
+│   │   ├── SecurityConfig.java        # Spring Security, CSRF et bearer JWT
 │   │   ├── CorsConfig.java            # CORS liste blanche
 │   │   └── OpenApiConfig.java         # OpenAPI 3.1
 │   ├── auth/                          # Étape 1 : authentification
@@ -146,7 +142,6 @@ backend/
 |---|---|---|
 | `GET /actuator/health` | Public | Santé de l'application |
 | `GET /v3/api-docs` | Dev uniquement | Contrat OpenAPI JSON |
-| `GET /swagger-ui.html` | Dev uniquement | Interface Swagger UI |
 
 ---
 
@@ -154,7 +149,7 @@ backend/
 
 - **Préfixe :** `/api/v1`
 - **Format :** JSON `camelCase`, dates ISO-8601 UTC
-- **Erreurs :** RFC 7807 (`application/problem+json`) avec champ `code` stable
+- **Erreurs :** RFC 9457 (`application/problem+json`) avec champ d'extension `code` stable
 - **Pagination :** `{ content, page, size, totalElements, totalPages }`
 - **Auth :** `Authorization: Bearer <token>` + cookie refresh `HttpOnly/Secure`
 - **Frontend config :** `credentials: include` dans toutes les requêtes
@@ -201,9 +196,9 @@ Voir [.env.example](.env.example) pour la liste complète.
 
 | Domaine | Choix |
 |---|---|
-| Langage | Java 21 LTS |
-| Framework | Spring Boot 3.4 |
-| Sécurité | Spring Security, JWT, Argon2id, MFA TOTP |
+| Langage | Java 17 LTS |
+| Framework | Spring Boot 4.0.10 |
+| Sécurité | Spring Security, JWT HS256, Argon2id (BCrypt coût 12 en repli), rotation du refresh token, CSRF |
 | Base de données | PostgreSQL 16, JPA/Hibernate, Flyway |
 | Temps réel | WebSocket + STOMP |
 | Médias | Cloudinary |

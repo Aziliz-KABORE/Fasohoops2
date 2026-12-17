@@ -1,41 +1,81 @@
-name: CI — FasoHoops API
+name: CI — FasoHoops
 
 on:
   push:
-    branches: [main, develop]
-    paths:
-      - 'backend/**'
-      - '.github/workflows/ci.yml'
+    branches: [dev, main]
   pull_request:
-    branches: [main]
-    paths:
-      - 'backend/**'
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 env:
-  JAVA_VERSION: '21'
-  JAVA_DISTRIBUTION: 'temurin'
+  JAVA_VERSION: "17"
+  JAVA_DISTRIBUTION: "temurin"
 
 jobs:
-
-  # ================================================================
-  # Job 1 : Build et tests
-  # ================================================================
-  build-and-test:
-    name: Build & Test
+  frontend:
+    name: Frontend CI
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Audit production dependencies
+        working-directory: frontend
+        run: npm audit --omit=dev
+
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Unit tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Mock E2E tests
+        working-directory: frontend
+        run: npm run test:e2e
+
+      - name: Production build and bundle budget
+        working-directory: frontend
+        run: npm run build && npm run size
+
+  backend:
+    name: Backend CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up JDK ${{ env.JAVA_VERSION }}
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: ${{ env.JAVA_DISTRIBUTION }}
           cache: maven
 
-      # Testcontainers a besoin de Docker (disponible sur ubuntu-latest)
       - name: Verify Docker is available
         run: docker info
 
@@ -46,79 +86,121 @@ jobs:
           SPRING_PROFILES_ACTIVE: test
 
       - name: Upload JaCoCo coverage report
-        uses: actions/upload-artifact@v4
         if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jacoco-report
           path: backend/target/site/jacoco/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload test results
-        uses: actions/upload-artifact@v4
         if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results
           path: backend/target/surefire-reports/
+          if-no-files-found: ignore
+          retention-days: 14
 
-  # ================================================================
-  # Job 2 : Analyse des dépendances (OWASP)
-  # Exécuté séparément — ne bloque pas le merge en étape 0
-  # ================================================================
   dependency-check:
     name: OWASP Dependency Check
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-
+    timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up JDK ${{ env.JAVA_VERSION }}
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: ${{ env.JAVA_DISTRIBUTION }}
           cache: maven
 
-      - name: Run OWASP Dependency Check
-        working-directory: backend
-        run: ./mvnw -B org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=9
-        continue-on-error: true  # Informatif en étape 0 — passera en bloquant à l'étape 13
+      - name: Require NVD API key
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          if [[ -z "$NVD_API_KEY" ]]; then
+            echo "::error title=NVD_API_KEY is missing::Request a key at https://nvd.nist.gov/developers/request-an-api-key, then save it as the NVD_API_KEY Actions repository secret."
+            exit 1
+          fi
 
-      - name: Upload dependency check report
-        uses: actions/upload-artifact@v4
+      - name: Check dependencies (fail on CVSS 9+)
+        working-directory: backend
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          ./mvnw -B org.owasp:dependency-check-maven:check \
+            -DfailBuildOnCVSS=9 -DnvdApiKey="$NVD_API_KEY"
+
+      - name: Upload dependency report
         if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dependency-check-report
           path: backend/target/dependency-check-report.html
+          if-no-files-found: ignore
+          retention-days: 14
 
-  # ================================================================
-  # Job 3 : Scan d'image Docker (Trivy)
-  # ================================================================
   docker-scan:
     name: Docker Build & Trivy Scan
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build-and-test
-
+    timeout-minutes: 30
+    needs: backend
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Build Docker image
         working-directory: backend
-        run: docker build -t fasohoops-api:${{ github.sha }} .
+        run: |
+          # Maven Central may return transient HTTP 429 responses during a cold image build.
+          for attempt in 1 2 3; do
+            if docker build -t fasohoops-api:${{ github.sha }} .; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              delay=$((attempt * 20))
+              echo "Docker build failed; retrying in ${delay}s (attempt $((attempt + 1))/3)."
+              sleep "$delay"
+            fi
+          done
+          echo "Docker build failed after 3 attempts."
+          exit 1
 
-      - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@master
+      - name: Scan for high and critical vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0, verified release
         with:
           image-ref: fasohoops-api:${{ github.sha }}
-          format: 'table'
-          exit-code: '0'   # Informatif en étape 0 — passera en bloquant à l'étape 13
+          format: table
+          exit-code: "1"
           ignore-unfixed: true
-          vuln-type: 'os,library'
-          severity: 'CRITICAL,HIGH'
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
 
-# ================================================================
-# Dependabot — défini dans .github/dependabot.yml (voir README)
-# ================================================================
-
+  # This is the single required ruleset check. It fails if any constituent job
+  # fails or is skipped, so the ruleset does not need to track every job name.
+  build-and-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: always()
+    needs: [frontend, backend, dependency-check, docker-scan]
+    steps:
+      - name: Require all CI jobs to pass
+        env:
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          DEPENDENCY_CHECK_RESULT: ${{ needs.dependency-check.result }}
+          DOCKER_SCAN_RESULT: ${{ needs.docker-scan.result }}
+        run: |
+          if [[ "$FRONTEND_RESULT" != "success" || \
+                "$BACKEND_RESULT" != "success" || \
+                "$DEPENDENCY_CHECK_RESULT" != "success" || \
+                "$DOCKER_SCAN_RESULT" != "success" ]]; then
+            echo "Required CI job results: frontend=$FRONTEND_RESULT backend=$BACKEND_RESULT dependency-check=$DEPENDENCY_CHECK_RESULT docker-scan=$DOCKER_SCAN_RESULT"
+            exit 1
+          fi
+          echo "All required CI jobs passed."
