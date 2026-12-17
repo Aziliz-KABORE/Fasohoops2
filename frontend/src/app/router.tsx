@@ -188,7 +188,7 @@ export const router = createBrowserRouter([
               {
                 path: ROUTES.clubDashboard,
                 element: (
-                  <RequireRole allowedRoles={['CLUB'] as UserRole[]}>
+                  <RequireRole allowedRoles={['CLUB'] as readonly UserRole[]}>
                     <RequireValidatedClub>
                       <Suspense fallback={<PageFallback />}>
                         <ClubDashboardPage />
@@ -202,7 +202,7 @@ export const router = createBrowserRouter([
               {
                 path: ROUTES.adminValidations,
                 element: (
-                  <RequireRole allowedRoles={['ADMIN'] as UserRole[]}>
+                  <RequireRole allowedRoles={['ADMIN'] as readonly UserRole[]}>
                     <SectionPlaceholder title="Validations FEBBA" />
                   </RequireRole>
                 ),
