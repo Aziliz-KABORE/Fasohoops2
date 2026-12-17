@@ -1,10 +1,10 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, type ReactNode } from 'react-router-dom';
 import type { UserRole } from '@/api/contract';
 import { useAuthSession } from '@/app/providers';
 import { ROUTES } from '@/app/routes';
 import { fr } from '@/shared/i18n/fr';
 
-export function RequireRole({ allowedRoles }: { allowedRoles: readonly UserRole[] }) {
+export function RequireRole({ allowedRoles, children }: { allowedRoles: readonly UserRole[]; children?: ReactNode }) {
   const { user, isLoadingSession } = useAuthSession();
 
   if (isLoadingSession) {
