@@ -1,9 +1,9 @@
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { ROUTES } from '@/app/routes';
 
 export function FasoHoopsLogo({ to = ROUTES.home }: { to?: string }) {
   return (
-    <Link to={to} className="inline-flex items-center gap-2.5 focus-visible:outline-none">
+    <Link href={to} className="inline-flex items-center gap-2.5 focus-visible:outline-none">
       <svg
         width="38"
         height="38"

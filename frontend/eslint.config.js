@@ -53,11 +53,14 @@ export default tseslint.config(
   {
     ignores: [
       'dist',
+      '.next',
       'dist-e2e',
+      'dist-e2e-mock',
       'coverage',
       'reports',
       'playwright-report',
       'public/mockServiceWorker.js',
+      'src/api/mocks/mockServiceWorker.js',
     ],
   },
   {

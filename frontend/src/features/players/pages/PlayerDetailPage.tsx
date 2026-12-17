@@ -1,5 +1,8 @@
+'use client';
+
 import { ArrowLeft, Lock, Mail, Phone, ShieldCheck } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
 import { mapToAppError } from '@/api/http/errorMapper';
 import { ROUTES } from '@/app/routes';
 import { formatHeightCm } from '@/shared/lib/formatters';
@@ -39,7 +42,7 @@ export default function PlayerDetailPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
-      <Link to={ROUTES.players}>
+      <Link href={ROUTES.players}>
         <Button variant="ghost">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Retour à l&apos;annuaire

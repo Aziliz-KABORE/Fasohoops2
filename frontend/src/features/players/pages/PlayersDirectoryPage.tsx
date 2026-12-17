@@ -1,3 +1,5 @@
+'use client';
+
 import { useState } from 'react';
 import type { PlayerLevel, PlayerPosition } from '@/api/contract';
 import { mapToAppError } from '@/api/http/errorMapper';

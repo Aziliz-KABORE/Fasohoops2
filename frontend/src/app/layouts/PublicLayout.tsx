@@ -1,5 +1,9 @@
+'use client';
+
 import { Calendar, Moon, Sun, Users } from 'lucide-react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { ROUTES } from '@/app/routes';
 import { useTheme } from '@/shared/hooks/useTheme';
 import { fr } from '@/shared/i18n/fr';
@@ -15,8 +19,9 @@ const navLinks = [
   { to: ROUTES.offers, label: 'Recrutement' },
 ];
 
-export function PublicLayout() {
+export function PublicLayout({ children }: { children: ReactNode }) {
   const { theme, toggleTheme } = useTheme();
+  const pathname = usePathname();
 
   return (
     <div className="flex min-h-screen flex-col bg-surface-light text-brand-navy dark:bg-[#0B0F19] dark:text-slate-100">
@@ -28,20 +33,19 @@ export function PublicLayout() {
 
           <nav aria-label="Navigation principale" className="hidden items-center gap-6 md:flex">
             {navLinks.map((item) => (
-              <NavLink
+              <Link
                 key={item.label}
-                to={item.to}
-                className={({ isActive }) =>
-                  cn(
-                    'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
-                    isActive
-                      ? 'bg-orange-50 text-brand-orange dark:bg-white/10 dark:text-white'
-                      : 'text-slate-600 hover:text-brand-navy dark:text-slate-300 dark:hover:text-white',
-                  )
-                }
+                href={item.to}
+                aria-current={pathname === item.to ? 'page' : undefined}
+                className={cn(
+                  'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+                  pathname === item.to || pathname.startsWith(`${item.to}/`)
+                    ? 'bg-orange-50 text-brand-orange dark:bg-white/10 dark:text-white'
+                    : 'text-slate-600 hover:text-brand-navy dark:text-slate-300 dark:hover:text-white',
+                )}
               >
                 {item.label}
-              </NavLink>
+              </Link>
             ))}
           </nav>
 
@@ -58,12 +62,12 @@ export function PublicLayout() {
                 <Moon className="h-4 w-4" aria-hidden="true" />
               )}
             </button>
-            <Link to={ROUTES.login}>
+            <Link href={ROUTES.login}>
               <Button variant="ghost" className="hidden sm:inline-flex">
                 {fr.nav.login}
               </Button>
             </Link>
-            <Link to={ROUTES.register}>
+            <Link href={ROUTES.register}>
               <Button variant="primary" className="rounded-pill px-5">
                 S&apos;inscrire
               </Button>
@@ -72,9 +76,7 @@ export function PublicLayout() {
         </div>
       </header>
 
-      <main className="flex-1 pb-20 md:pb-8">
-        <Outlet />
-      </main>
+      <main className="flex-1 pb-20 md:pb-8">{children}</main>
 
       <footer className="hidden border-t border-slate-200 bg-white pt-10 pb-6 text-slate-600 dark:border-slate-800 dark:bg-[#0D111D] dark:text-slate-400 md:block">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:grid-cols-4">
@@ -96,17 +98,17 @@ export function PublicLayout() {
             </h3>
             <ul className="mt-3 space-y-2 text-xs">
               <li>
-                <Link to={ROUTES.players} className="hover:text-brand-orange">
+                <Link href={ROUTES.players} className="hover:text-brand-orange">
                   Explorer les joueurs
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.offers} className="hover:text-brand-orange">
+                <Link href={ROUTES.offers} className="hover:text-brand-orange">
                   Offres de recrutement
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.events} className="hover:text-brand-orange">
+                <Link href={ROUTES.events} className="hover:text-brand-orange">
                   Calendrier &amp; Événements
                 </Link>
               </li>
@@ -119,17 +121,17 @@ export function PublicLayout() {
             </h3>
             <ul className="mt-3 space-y-2 text-xs">
               <li>
-                <Link to={ROUTES.register} className="hover:text-brand-orange">
+                <Link href={ROUTES.register} className="hover:text-brand-orange">
                   Créer un compte
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.login} className="hover:text-brand-orange">
+                <Link href={ROUTES.login} className="hover:text-brand-orange">
                   Se connecter
                 </Link>
               </li>
               <li>
-                <Link to={ROUTES.dashboard} className="hover:text-brand-orange">
+                <Link href={ROUTES.dashboard} className="hover:text-brand-orange">
                   Tableau de bord
                 </Link>
               </li>
@@ -165,21 +167,21 @@ export function PublicLayout() {
         className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0D111D] md:hidden"
       >
         <Link
-          to={ROUTES.players}
+          href={ROUTES.players}
           className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-xs font-medium text-slate-600 dark:text-slate-300"
         >
           <Users className="h-4 w-4" aria-hidden="true" />
           <span>{fr.nav.players}</span>
         </Link>
         <Link
-          to={ROUTES.events}
+          href={ROUTES.events}
           className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-xs font-medium text-slate-600 dark:text-slate-300"
         >
           <Calendar className="h-4 w-4" aria-hidden="true" />
           <span>{fr.nav.events}</span>
         </Link>
         <Link
-          to={ROUTES.login}
+          href={ROUTES.login}
           className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-xs font-medium text-brand-orange"
         >
           <span>{fr.nav.login}</span>

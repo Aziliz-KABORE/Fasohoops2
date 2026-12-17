@@ -1,7 +1,10 @@
+'use client';
+
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { mapToAppError } from '@/api/http/errorMapper';
 import { useAuthSession } from '@/app/providers';
 import { getHomeRouteForRole, ROUTES } from '@/app/routes';
@@ -12,7 +15,7 @@ import { loginApi } from '../api/authApi';
 import { loginSchema, type LoginFormValues } from '../schemas/authSchemas';
 
 export default function LoginPage() {
-  const navigate = useNavigate();
+  const router = useRouter();
   const { setSession } = useAuthSession();
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -29,7 +32,7 @@ export default function LoginPage() {
     try {
       const data = await loginApi(values);
       setSession(data.accessToken, data.user);
-      await navigate(getHomeRouteForRole(data.user.role), { replace: true });
+      router.replace(getHomeRouteForRole(data.user.role));
     } catch (err) {
       setServerError(mapToAppError(err).message);
     }
@@ -80,7 +83,7 @@ export default function LoginPage() {
 
         <p className="text-center text-xs text-slate-600 dark:text-slate-400">
           Pas encore de compte ?{' '}
-          <Link to={ROUTES.register} className="font-semibold text-brand-orange hover:underline">
+          <Link href={ROUTES.register} className="font-semibold text-brand-orange hover:underline">
             S&apos;inscrire
           </Link>
         </p>

@@ -56,19 +56,19 @@ export default defineConfig({
   webServer: [
     {
       command:
-        'node scripts/check-port.mjs 4174 && npm run build:e2e -- --outDir dist-e2e-mock && npx vite preview --mode e2e --host 127.0.0.1 --port 4174 --strictPort --outDir dist-e2e-mock',
+        'node scripts/check-port.mjs 4174 && node scripts/prepare-msw-worker.mjs && npx next dev --webpack --hostname 127.0.0.1 --port 4174',
       url: 'http://127.0.0.1:4174',
       reuseExistingServer: false,
-      env: { VITE_ENABLE_MOCKS: 'true' },
+      env: { NEXT_PUBLIC_ENABLE_MOCKS: 'true' },
     },
     ...(realEnabled
       ? [
           {
             command:
-              'node scripts/check-port.mjs 4173 && npm run build:e2e -- --outDir dist-e2e-real && npx vite preview --mode e2e --host 127.0.0.1 --port 4173 --strictPort --outDir dist-e2e-real',
+              'node scripts/check-port.mjs 4173 && node scripts/prepare-msw-worker.mjs && npx next dev --webpack --hostname 127.0.0.1 --port 4173',
             url: 'http://127.0.0.1:4173',
             reuseExistingServer: false,
-            env: { VITE_ENABLE_MOCKS: 'false' },
+            env: { NEXT_PUBLIC_ENABLE_MOCKS: 'false' },
           },
         ]
       : []),

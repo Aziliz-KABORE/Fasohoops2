@@ -1,5 +1,8 @@
+'use client';
+
 import { LogOut, MessageSquare, Moon, Sun, User, Users } from 'lucide-react';
-import { Link, Outlet } from 'react-router-dom';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { useAuthSession } from '@/app/providers';
 import { ROUTES, getHomeRouteForRole } from '@/app/routes';
 import { logoutApi } from '@/features/auth/api/authApi';
@@ -10,7 +13,7 @@ import { Button } from '@/shared/ui/Button';
 import { FasoHoopsLogo } from '@/shared/ui/FasoHoopsLogo';
 import { OfflineBanner } from '@/shared/ui/OfflineBanner';
 
-export function AppLayout() {
+export function AppLayout({ children }: { children: ReactNode }) {
   const { user, clearSession } = useAuthSession();
   const { theme, toggleTheme } = useTheme();
 
@@ -45,7 +48,7 @@ export function AppLayout() {
               )}
             </button>
             {user ? <Badge tone="orange">{fr.roles[user.role]}</Badge> : null}
-            <Link to={ROUTES.messages} aria-label={fr.nav.messages}>
+            <Link href={ROUTES.messages} aria-label={fr.nav.messages}>
               <Button variant="ghost">
                 <MessageSquare className="h-4 w-4" aria-hidden="true" />
                 <span className="hidden sm:inline">{fr.nav.messages}</span>
@@ -59,30 +62,28 @@ export function AppLayout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 md:pb-8">
-        <Outlet />
-      </main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 md:pb-8">{children}</main>
 
       <nav
         aria-label="Navigation espace connecté"
         className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0D111D] md:hidden"
       >
         <Link
-          to={ROUTES.players}
+          href={ROUTES.players}
           className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-xs text-slate-600 dark:text-slate-300"
         >
           <Users className="h-4 w-4" aria-hidden="true" />
           <span>{fr.nav.players}</span>
         </Link>
         <Link
-          to={ROUTES.messages}
+          href={ROUTES.messages}
           className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-xs text-slate-600 dark:text-slate-300"
         >
           <MessageSquare className="h-4 w-4" aria-hidden="true" />
           <span>{fr.nav.messages}</span>
         </Link>
         <Link
-          to={ROUTES.profile}
+          href={ROUTES.profile}
           className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-xs text-brand-orange"
         >
           <User className="h-4 w-4" aria-hidden="true" />

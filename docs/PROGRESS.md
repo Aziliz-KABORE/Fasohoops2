@@ -6,7 +6,7 @@ This file is the project source of truth. Statuses are: `✅ verified`, `written
 
 | Phase | Scope | Status | Evidence / remaining work |
 | --- | --- | --- | --- |
-| A1 Stabilization | Docs, Git governance, CODEOWNERS, CI audit, mock E2E, backend verification | in progress | Owner-provided 2026-12-05 checks pass (backend, mock E2E, audit, Docker, gitleaks). PR10 closed and fixes consolidated into PR12 (2026-12-15, decision tracked). Stack alignment to Java 17 / Spring Boot 3.5.16, Sentry wiring, Argon2id auth baseline, and frontend auth/E2E foundation are `written, not verified` in PR12 worktree; CI green and review evidence still required before merge. |
+| A1 Stabilization | Docs, Git governance, CODEOWNERS, CI audit, mock E2E, backend verification | in progress | Frontend Next.js migration and ADR-003 are implemented locally on 2026-12-17; local tests/build recorded below. PR12 CI is still red on its remote head d2d5af3 and has not run against these uncommitted changes. Backend, review and merge gates remain. |
 | A2 Auth security | Rate limits, trusted-proxy IP handling, progressive delay, production JWT validation, register MSW handler | ⏳ to do | Requires explicit A1 approval. |
 | B Players | Paginated API, detail, `/me`, privacy rules, real frontend integration | ⏳ to do | No backend player controller. |
 | C Clubs | Clubs, rosters, offers, applications, admin validations | ⏳ to do | Current club page is a prototype. |
@@ -19,11 +19,11 @@ This file is the project source of truth. Statuses are: `✅ verified`, `written
 ## Current truth
 
 - Auth routes exist in `backend/src/main/java/bf/fasohoops/api/auth/AuthController.java`; owner-provided `mvn verify` is ✅ verified (2026-12-05, Temurin/OpenJDK 21.0.13.102, 20 tests, 0 failures).
-- The home route still renders `SportHomePlaceholder` in `frontend/src/app/router.tsx`; it is ⏳ to do as a finished product page.
+- The home route renders the existing home page through Next App Router; product completion remains ⏳ to do.
 - Player pages use MSW contracts, but no backend player controller exists; Phase B is ⏳ to do.
 - Fonts are Instrument Serif and Plus Jakarta Sans, as declared in `frontend/package.json`.
 - Active consolidation PR is **PR12** (`tranche-0/stack-alignment`). PR10 (`test/e2e-foundation`) was closed and its fixes are carried into PR12 (2026-12-15); no GitHub publication/commit/push performed by this documentation update.
-- Target stack for MVP remains **Java 17 + Spring Boot 3.5.16** per ADR-001 and the cahier des charges; PR12 alignment work is `in progress` / `written, not verified` until CI and command evidence are recorded.
+- Backend target remains **Java 17 + Spring Boot 3.5.16** per ADR-001. Frontend target is now **Next.js 16 App Router + React 19** per ADR-003; Vite remains only for Vitest.
 
 ## Owner-provided evidence — 2026-12-05
 
@@ -49,11 +49,11 @@ Testcontainers 1.21.4 is in `backend/pom.xml`. The Docker 29 compatibility concl
 
 ## E2E topology
 
-- Mock projects use port 4174 and build with `VITE_ENABLE_MOCKS=true`.
+- Mock projects use port 4174 and run with `NEXT_PUBLIC_ENABLE_MOCKS=true`.
 - Real projects use port 4173 and are included only when `E2E_REAL_BACKEND=1`.
 - `reuseExistingServer=false` is configured.
 - Native Playwright `webServer` commands are used; `check-port.mjs` only provides a clearer port-conflict message.
-- The production build check reported `MOCK_SERVICE_WORKER_PRESENT=False`; an `rg -n -i "msw|setupWorker" frontend/dist --glob '*.js'` scan returned `NO_MATCHES`.
+- Production build runs the MSW worker cleanup before `next build`; final check on 2026-12-17: `public/mockServiceWorker.js` absent and `grep` found no `msw/browser` or `setupWorker` in `.next/static/chunks` or `.next/server/app`.
 
 ## A1 remaining
 
@@ -73,6 +73,7 @@ Testcontainers 1.21.4 is in `backend/pom.xml`. The Docker 29 compatibility concl
 | 2026-12-15 | written, not verified | Intégration Sentry backend | Configuration portée dans PR12; exécution non vérifiée par commande enregistrée ici. |
 | 2026-12-15 | written, not verified | Socle auth Argon2id + fondation auth/E2E frontend | Travaux de correctif/socle portés dans PR12 (auth, Argon2id, e2e frontend). Pas de `mvn verify`/`npm run test:e2e`/CI verte datés pour PR12 dans cette mise à jour; conserver le statut non vérifié. |
 | 2026-12-15 | in progress | Nettoyage artefacts `frontend/dist-e2e-mock/**` | Suppression demandée dans le périmètre PR12; vérification finale CI/revue requise avant merge. |
+| 2026-12-17 | in progress | Migration frontend vers Next.js 16 App Router | Implémentation avec routes App Router, React 19, retrait React Router, rewrite API et ADR-003. Node v24.22.3: `npm run lint` exit 0 (3 avertissements); `npm run typecheck` exit 0; `npm test` 11 fichiers / 22 tests passés; E2E mock 2 scénarios passés avec assertions que le contrôleur MSW est actif et toutes les réponses `/api` proviennent du Service Worker; aucun log proxy/ECONNREFUSED après correction; `npm run build` exit 0, 21 routes; `npm run size` exit 0, plus grosse route 234.0 KiB gzip, budget 250 KiB respecté; `npm audit --omit=dev` 0 vulnérabilité; worker absent de `public/` et aucun import worker trouvé dans bundles serveur/client; `git diff --check` exit 0. Le test renforcé a révélé le double appel `worker.start()` sous React Strict Mode; démarrage rendu idempotent et l'interface démo bloque maintenant si MSW échoue. PR12 distante reste sur l'ancien SHA d2d5af3; vérifier la nouvelle exécution CI GitHub après publication du commit.
 
 ## Phase gate
 

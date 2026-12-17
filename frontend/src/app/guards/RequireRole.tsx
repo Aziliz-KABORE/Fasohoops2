@@ -1,11 +1,27 @@
-import { Navigate, Outlet, type ReactNode } from 'react-router-dom';
+'use client';
+
+import { useEffect, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import type { UserRole } from '@/api/contract';
 import { useAuthSession } from '@/app/providers';
 import { ROUTES } from '@/app/routes';
 import { fr } from '@/shared/i18n/fr';
 
-export function RequireRole({ allowedRoles, children: _children }: { allowedRoles: readonly UserRole[]; children?: ReactNode }) {
+export function RequireRole({
+  allowedRoles,
+  children,
+}: {
+  allowedRoles: readonly UserRole[];
+  children?: ReactNode;
+}) {
   const { user, isLoadingSession } = useAuthSession();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isLoadingSession && user && !allowedRoles.includes(user.role)) {
+      router.replace(ROUTES.forbidden);
+    }
+  }, [allowedRoles, isLoadingSession, router, user]);
 
   if (isLoadingSession) {
     return (
@@ -15,13 +31,9 @@ export function RequireRole({ allowedRoles, children: _children }: { allowedRole
     );
   }
 
-  if (!user) {
-    return <Navigate to={ROUTES.login} replace />;
+  if (!user || !allowedRoles.includes(user.role)) {
+    return null;
   }
 
-  if (!allowedRoles.includes(user.role)) {
-    return <Navigate to={ROUTES.forbidden} replace />;
-  }
-
-  return <Outlet />;
+  return children;
 }

@@ -1,38 +1,33 @@
 # Architecture Frontend — FasoHoops.BF
 
-Ce document consigne les décisions d'architecture, les règles de sécurité et les conventions d'ingénierie du frontend React de **FasoHoops.BF**.
+Ce document décrit l'architecture cible du frontend après l'adoption de Next.js. Les décisions s'appliquent au code sous `frontend/`.
 
-## 1. Arborescence retenue
+## 1. Stack et structure
 
-- `src/app/` : noyau applicatif (`App.tsx`, `providers.tsx`, `router.tsx` avec `React.lazy`, `routes.ts`, `featureFlags.ts`, `guards/`, `layouts/`).
-- `src/api/` :
-  - `contract/` : contrat API isolé (`API_BASE = '/api/v1'`), types et endpoints par domaine, avec en-tête `@status PLAN` ou `@status VERIFIED` sur chaque fichier.
-  - `http/` : instance `axios` unique (`withCredentials: true`), intercepteurs (access token en mémoire + file d'attente 401 -> `/auth/refresh`), normalisation `ApiError` (RFC 9457) et `PageResponse` vers `AppError`.
-  - `mocks/` : serveur et worker MSW typés depuis `contract/`.
-- `src/shared/` :
-  - `i18n/fr.ts` : dictionnaire plat français (pas d'`i18next` pour limiter le poids du bundle).
-  - `lib/` : `cn.ts`, `formatters.ts` (FCFA, dates UTC -> FR, masquage `+226`), `validators.ts`, `minorPrivacy.ts` (présentation uniquement), `idempotency.ts`.
-  - `hooks/` : `useOnlineStatus.ts`, `useDebounce.ts`, `useTheme.ts`.
-  - `ui/` : composants accessibles Radix + Tailwind 3.4 (zones tactiles >= 44 px).
-- `src/features/` : modules verticaux (`home`, `auth`, `players`, `clubs`, `coaches`, `agents`, `guardian`, `payments`, `messages`, `applications`, `events`, `stats`, `notifications`, `admin`).
-- `e2e/` : cible des tests Playwright + `axe-core` contre `vite preview`. Aucun test E2E n'est encore présent ; les scénarios utiliseront MSW uniquement pour les cas de démonstration et le backend réel dès que les routes seront disponibles.
+- Next.js 16 App Router, React 19 et TypeScript. Le routage est défini par `src/app/**/page.tsx`, avec layouts imbriqués; les routes dynamiques utilisent les segments `[id]`.
+- `src/app/` contient le root layout, les providers client, les layouts publics/app et les pages routées. Les composants interactifs déclarent explicitement la frontière `'use client'`; les pages/layouts restent Server Components par défaut quand elles n'ont pas besoin d'état navigateur.
+- `src/api/` contient le contrat (`API_BASE = '/api/v1'`), Axios, les intercepteurs et MSW. Le rewrite Next `/api/:path*` relaie les appels à `API_PROXY_TARGET` (par défaut `http://localhost:8080`).
+- `src/shared/` contient les composants Radix/Tailwind, utilitaires et dictionnaire français. `src/features/` contient les domaines verticaux.
+- React Hook Form utilise `@hookform/resolvers` 4 et Zod 4. Ne pas réintroduire React Router : Next gère le routage navigateur.
+- Vitest conserve Vite comme outil de test uniquement; Vite n'est pas le serveur ni le bundler de production.
 
-## 2. Règles de sécurité et d'ingénierie (non négociables)
+## 2. Règles de sécurité et d'ingénierie
 
-1. **Protection des mineurs** : l'API n'envoie jamais les coordonnées protégées. Le frontend ne déduit jamais la visibilité à partir de l'âge : il lit un booléen fourni par l'API (ex. `contactVisible`) et affiche l'état correspondant. `minorPrivacy.ts` ne contient que de la logique de présentation. `RequireRole` et `RequireValidatedClub` sont uniquement de l'UX : le backend reste l'autorité.
-2. **Isolation stricte de MSW** : MSW ne part jamais en production. Activation uniquement via `VITE_ENABLE_MOCKS=true` et import dynamique dans `main.tsx`. `public/mockServiceWorker.js` est supprimé de `dist/` lors du build de production, et la CI échoue si `dist/` contient la chaîne `msw`.
-3. **Token d'invitation du tuteur** : usage unique, courte durée, transmis dans le fragment d'URL (`#token=...`), jamais en query string (évite les fuites dans les logs nginx et `Referer`). Le frontend le lit, l'envoie immédiatement en `POST`, puis nettoie l'URL via `history.replaceState`. En-tête `Referrer-Policy: no-referrer` configuré dans `nginx.conf`.
-4. **Thème sombre sans flash sous CSP stricte** : géré par le script externe `public/theme-init.js` (aucun script inline). Polices auto-hébergées via `@fontsource` (sous-ensemble `latin`, 2 familles maximum), sans Google Fonts.
-5. **Démarrage de session** : le client demande d'abord `/api/v1/auth/csrf` pour initialiser le cookie `XSRF-TOKEN`, puis tente un refresh silencieux (`/api/v1/auth/refresh`) avant de rendre les routes protégées. L'état « chargement de session » évite toute redirection parasite vers `/connexion`.
-6. **Budget de performance (3G)** : `size-limit` en CI impose un bundle initial **< 200 Ko gzip** ; Vite 8 découpe les vendors via `build.rolldownOptions.output.codeSplitting.groups`. Mesurer les chunks de production et le coût du cache PWA.
-7. **Couverture de tests (80 %)** : seuil appliqué uniquement sur les couches critiques (`src/api/http/**`, `src/shared/lib/**`, `src/features/*/schemas/**`, `src/app/guards/**`, `src/features/payments/hooks/**`). Les pages, wrappers UI et mocks sont exclus.
-8. **Isolation inter-features** : la règle ESLint `no-restricted-imports` interdit à une feature d'importer une autre feature ; le partage passe uniquement par `src/shared/` et `src/api/`.
-9. **Tests E2E** : à exécuter contre `vite preview` sur mobile et desktop. Les mocks ne remplacent pas les tests d'intégration aux API et ne doivent pas présenter des comptes ou licences fictifs comme réels.
-10. **Traçabilité du contrat** : chaque `*.contract.ts` porte un en-tête `@status PLAN` ou `@status VERIFIED`. Dès que `/v3/api-docs` expose les contrôleurs métier, les types sont régénérés via `openapi-typescript`.
+1. **Protection des mineurs** : l'API n'envoie jamais les coordonnées protégées. Le frontend ne déduit pas la visibilité à partir de l'âge; il lit le booléen fourni par l'API. Les guards client ne sont qu'une aide d'interface : le backend reste l'autorité.
+2. **Isolation de MSW** : MSW ne s'exécute qu'en développement/démonstration avec `NEXT_PUBLIC_ENABLE_MOCKS=true`. Son worker est préparé dans `public/` pour `next dev` et supprimé avant le build de production. L'entrée `msw/browser` est exclue du bundle serveur. Les mocks ne sont jamais activés en production.
+3. **Token d'invitation du tuteur** : usage unique, courte durée, transmis dans le fragment (`#token=...`), jamais dans la query string. Le frontend le poste immédiatement puis nettoie l'URL. `Referrer-Policy: no-referrer` doit rester configuré au niveau du serveur web.
+4. **Thème sombre et CSP** : thème initialisé via script externe `public/theme-init.js`, sans script inline. Polices auto-hébergées avec `@fontsource`, sans Google Fonts.
+5. **Démarrage de session** : le client demande `/api/v1/auth/csrf`, puis tente `/api/v1/auth/refresh` avant d'afficher les routes protégées. Le chargement de session évite les redirections prématurées. La protection serveur et l'autorisation API sont obligatoires pour toute donnée privée.
+6. **Budget de performance** : `npm run size` mesure les bundles de routes Next compilés pour navigateurs modernes, compressés gzip, avec budget maximal de **250 KiB par route**. Toute modification du budget doit être justifiée et validée par les résultats de build.
+7. **Couverture** : cible 80 % uniquement sur les couches critiques (`src/api/http/**`, `src/shared/lib/**`, schémas, guards et hooks paiements); pages, wrappers UI et mocks exclus.
+8. **Isolation inter-features** : ESLint interdit l'import direct d'une feature vers une autre; le partage passe par `src/shared/` et `src/api/`.
+9. **Tests E2E** : Playwright démarre Next sur les ports 4173 (backend réel) et 4174 (MSW). Les mocks ne remplacent pas l'intégration API et ne doivent pas présenter des comptes ou licences fictifs comme réels.
+10. **Traçabilité API** : chaque `*.contract.ts` porte `@status PLAN` ou `@status VERIFIED`. Lorsque `/v3/api-docs` expose les contrôleurs métier, les types sont régénérés depuis OpenAPI.
 
-## 3. Mapping des rôles, statuts et routes
+## 3. Rôles, routes et limites fonctionnelles
 
 - **Rôles** : `PLAYER` = Joueur, `COACH` = Entraîneur, `GUARDIAN` = Tuteur, `CLUB` = Club, `AGENT` = Agent, `ADMIN` = Administrateur FEBBA.
 - **Statut compte** : `PENDING` = « En attente de validation FEBBA ».
-- **PWA et mode hors ligne** : prévus pour le lancement conformément au cahier des charges. Seul l'app shell et les ressources statiques publiques peuvent être mis en cache ; aucune réponse API privée, donnée de mineur, conversation ou donnée d'authentification n'est stockée par le service worker.
-- **Routes navigateur (FR)** : `/`, `/connexion`, `/inscription`, `/joueurs`, `/joueurs/:id`, `/recrutement`, `/evenements`, `/statistiques`, `/abonnements`, `/paiement/retour`, `/consentement/accepter`, `/tuteur/consentements`, `/profil`, `/tableau-de-bord`, `/club/tableau-de-bord`, `/club/equipes`, `/club/offres`, `/messages`, `/admin/validations`, `/acces-refuse`, `*` (404).
+- **Routes navigateur** : `/`, `/connexion`, `/inscription`, `/joueurs`, `/joueurs/[id]`, `/recrutement`, `/evenements`, `/statistiques`, `/abonnements`, `/paiement/retour`, `/consentement/accepter`, `/tuteur/consentements`, `/profil`, `/tableau-de-bord`, `/club/tableau-de-bord`, `/club/equipes`, `/club/offres`, `/messages`, `/admin/validations`, `/acces-refuse`.
+- **PWA** : prévue pour le lancement. Seul l'app shell et les ressources publiques peuvent être mis en cache; aucune réponse API privée, donnée de mineur, conversation ou donnée d'authentification n'est stockée par le service worker.
+- Les routes métier sans backend restent des placeholders et ne constituent pas des fonctionnalités terminées.

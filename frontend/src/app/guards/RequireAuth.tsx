@@ -1,11 +1,21 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+'use client';
+
+import { useEffect, type ReactNode } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuthSession } from '@/app/providers';
 import { ROUTES } from '@/app/routes';
 import { fr } from '@/shared/i18n/fr';
 
-export function RequireAuth() {
+export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, isLoadingSession } = useAuthSession();
-  const location = useLocation();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!isLoadingSession && !user) {
+      router.replace(`${ROUTES.login}?from=${encodeURIComponent(pathname)}`);
+    }
+  }, [isLoadingSession, pathname, router, user]);
 
   if (isLoadingSession) {
     return (
@@ -16,8 +26,8 @@ export function RequireAuth() {
   }
 
   if (!user) {
-    return <Navigate to={ROUTES.login} state={{ from: location.pathname }} replace />;
+    return null;
   }
 
-  return <Outlet />;
+  return children;
 }

@@ -1,5 +1,5 @@
 import { ShieldAlert } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { ROUTES } from '@/app/routes';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
@@ -17,7 +17,7 @@ export default function ForbiddenPage() {
         <p className="text-sm text-slate-600 dark:text-slate-300">
           Votre compte ne dispose pas des autorisations nécessaires pour accéder à cette page.
         </p>
-        <Link to={ROUTES.home}>
+        <Link href={ROUTES.home}>
           <Button variant="primary">Retour à l&apos;accueil</Button>
         </Link>
       </Card>

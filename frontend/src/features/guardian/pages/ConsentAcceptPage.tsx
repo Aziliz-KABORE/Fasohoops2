@@ -1,6 +1,8 @@
+'use client';
+
 import { ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { ROUTES } from '@/app/routes';
 import { fr } from '@/shared/i18n/fr';
 import { Button } from '@/shared/ui/Button';
@@ -62,7 +64,7 @@ export default function ConsentAcceptPage() {
           {messages[state]}
         </p>
         {state === 'pending' ? null : (
-          <Link to={ROUTES.home}>
+          <Link href={ROUTES.home}>
             <Button variant="outline">{fr.consent.backHome}</Button>
           </Link>
         )}

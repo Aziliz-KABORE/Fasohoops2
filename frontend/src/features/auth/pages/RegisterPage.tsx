@@ -1,8 +1,11 @@
+'use client';
+
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Briefcase, Building2, ClipboardList, Shield, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { mapToAppError } from '@/api/http/errorMapper';
 import { useAuthSession } from '@/app/providers';
 import { getHomeRouteForRole, ROUTES } from '@/app/routes';
@@ -47,7 +50,7 @@ const roleOptions = [
 ];
 
 export default function RegisterPage() {
-  const navigate = useNavigate();
+  const router = useRouter();
   const { setSession } = useAuthSession();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -73,7 +76,7 @@ export default function RegisterPage() {
     try {
       const data = await registerApi(values);
       setSession(data.accessToken, data.user);
-      await navigate(getHomeRouteForRole(data.user.role), { replace: true });
+      router.replace(getHomeRouteForRole(data.user.role));
     } catch (err) {
       setServerError(mapToAppError(err).message);
     }
@@ -233,7 +236,7 @@ export default function RegisterPage() {
 
       <p className="mt-6 text-center text-xs text-slate-600 dark:text-slate-400">
         Déjà inscrit ?{' '}
-        <Link to={ROUTES.login} className="font-semibold text-brand-orange hover:underline">
+        <Link href={ROUTES.login} className="font-semibold text-brand-orange hover:underline">
           Se connecter
         </Link>
       </p>
