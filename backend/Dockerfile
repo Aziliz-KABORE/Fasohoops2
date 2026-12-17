@@ -22,6 +22,9 @@ RUN mvn package -DskipTests -B -q
 # ---- Étape 2 : Runtime ----------------------------------------------
 FROM eclipse-temurin:17-jre-alpine AS runtime
 
+# Prendre les correctifs de sécurité Alpine disponibles au moment du build.
+RUN apk upgrade --no-cache
+
 # Sécurité : utilisateur non-root
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 

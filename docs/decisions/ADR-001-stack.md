@@ -1,6 +1,6 @@
 # ADR-001 — Conservation de Java 17 + Spring Boot 3.5.x pour le MVP
 
-- **Statut :** Accepté
+- **Statut :** Supersédé par ADR-004 (2026-12-17)
 - **Date :** 2026-12-12
 - **Périmètre :** Backend FasoHoops.BF (`backend/`)
 

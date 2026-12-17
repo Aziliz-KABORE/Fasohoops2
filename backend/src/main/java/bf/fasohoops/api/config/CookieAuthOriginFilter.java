@@ -6,9 +6,10 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -19,9 +20,9 @@ final class CookieAuthOriginFilter extends OncePerRequestFilter {
 
     private static final String ERROR_TYPE = "https://fasohoops.bf/errors/origin";
 
-    private final List<AntPathRequestMatcher> protectedRoutes = List.of(
-            new AntPathRequestMatcher("/api/v1/auth/refresh", "POST"),
-            new AntPathRequestMatcher("/api/v1/auth/logout", "POST"));
+    private final List<PathPatternRequestMatcher> protectedRoutes = List.of(
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/v1/auth/refresh"),
+            PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/api/v1/auth/logout"));
     private final List<String> allowedOrigins;
     private final ObjectMapper objectMapper;
 

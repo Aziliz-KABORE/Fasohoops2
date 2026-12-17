@@ -18,6 +18,8 @@ Lecture GitHub du 2026-12-17 : le ruleset actif `dev-rules` cible `dev` et `main
 
 Le nouveau workflow conserve `Build & Test` comme check de synthèse requis; les jobs frontend, backend et sécurité sont donc couverts par ce seul contexte stable.
 
+Premier run de ce workflow, `50066721141` : frontend (lint, unitaires, E2E mock, build) et backend passés; OWASP a signalé Swagger UI vulnérable et reçu HTTP 429 du NVD sans clé API; Trivy a trouvé des dépendances Java et paquets OS vulnérables sur l'image Boot 3.5.16. La migration vers Boot 4.0.10, Springdoc 3.2.1 et la mise à jour Alpine sont en cours. Les seuils de sécurité restent bloquants.
+
 ## Réglages de revue recommandés
 
 - Conserver `Build & Test` comme check requis, les PR, les branches à jour et la résolution des conversations.
@@ -29,4 +31,4 @@ La connexion GitHub utilisée pour cette revue autorise la lecture des rulesets 
 
 ## Limite de la configuration
 
-OWASP dépend du service de données NVD. Le workflow transmet `NVD_API_KEY` s'il est configuré dans les secrets Actions; sans cette clé, le quota public NVD peut ralentir ou bloquer le job. Une erreur NVD bloque le check requis. Configurer ce secret si la première exécution le nécessite, sans assouplir le seuil CVSS pour masquer l'échec.
+OWASP dépend du service de données NVD. Demander gratuitement une clé sur [le formulaire officiel NVD](https://nvd.nist.gov/developers/request-an-api-key), puis l'ajouter au dépôt sous **Settings → Secrets and variables → Actions → New repository secret**, nom `NVD_API_KEY`, valeur de la clé. Le workflow la transmet à Dependency Check. Sans cette clé, le quota public NVD peut ralentir ou bloquer le job; le premier run `50066721141` a reçu HTTP 429. Ne jamais partager la clé dans un chat ni l'enregistrer dans Git. Une erreur NVD bloque le check requis; ne pas assouplir le seuil CVSS pour masquer l'échec.
