@@ -24,7 +24,7 @@
     <jacoco.version>0.8.16</jacoco.version>
     <testcontainers.version>1.21.4</testcontainers.version>
     <bouncycastle.version>1.87</bouncycastle.version>
-    <sentry.version>8.64.0</sentry.version>
+    <sentry.version>8.68.0</sentry.version>
   </properties>
 
   <dependencies>
