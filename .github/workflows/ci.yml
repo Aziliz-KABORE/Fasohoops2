@@ -118,17 +118,22 @@ jobs:
           distribution: ${{ env.JAVA_DISTRIBUTION }}
           cache: maven
 
+      - name: Require NVD API key
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          if [[ -z "$NVD_API_KEY" ]]; then
+            echo "::error title=NVD_API_KEY is missing::Request a key at https://nvd.nist.gov/developers/request-an-api-key, then save it as the NVD_API_KEY Actions repository secret."
+            exit 1
+          fi
+
       - name: Check dependencies (fail on CVSS 9+)
         working-directory: backend
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
         run: |
-          if [[ -n "$NVD_API_KEY" ]]; then
-            ./mvnw -B org.owasp:dependency-check-maven:check \
-              -DfailBuildOnCVSS=9 -DnvdApiKey="$NVD_API_KEY"
-          else
-            ./mvnw -B org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=9
-          fi
+          ./mvnw -B org.owasp:dependency-check-maven:check \
+            -DfailBuildOnCVSS=9 -DnvdApiKey="$NVD_API_KEY"
 
       - name: Upload dependency report
         if: always()
