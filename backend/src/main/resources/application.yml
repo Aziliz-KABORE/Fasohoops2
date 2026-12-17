@@ -44,16 +44,11 @@ management:
       probes:
         enabled: true
 
-# OpenAPI / Swagger UI
+# Contrat OpenAPI JSON (l'interface Swagger UI n'est pas incluse)
 springdoc:
   api-docs:
     path: /v3/api-docs
     enabled: ${OPENAPI_ENABLED:true}
-  swagger-ui:
-    path: /swagger-ui.html
-    enabled: ${SWAGGER_UI_ENABLED:true}
-    operations-sorter: method
-    tags-sorter: alpha
   show-actuator: false
 
 # Sentry — désactivé par défaut en local/test ; activer via SENTRY_DSN en prod

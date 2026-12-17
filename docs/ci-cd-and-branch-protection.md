@@ -18,7 +18,7 @@ Lecture GitHub du 2026-12-17 : le ruleset actif `dev-rules` cible `dev` et `main
 
 Le nouveau workflow conserve `Build & Test` comme check de synthèse requis; les jobs frontend, backend et sécurité sont donc couverts par ce seul contexte stable.
 
-Premier run complet, `50066721141` : frontend (lint, unitaires, E2E mock, build) et backend passés; OWASP a signalé Swagger UI vulnérable et reçu HTTP 429 du NVD sans clé API; Trivy a trouvé des dépendances vulnérables sur l'image Boot 3.5.16. Après migration Boot 4.0.10, Springdoc 3.2.1 et mise à jour Alpine, le run `50073152350` a passé frontend, backend/Testcontainers et Trivy. OWASP reste en cours sans clé NVD. Le workflow est modifié pour échouer immédiatement avec les instructions si le secret `NVD_API_KEY` manque. Les seuils restent bloquants.
+Premier run complet, `50066721141` : frontend (lint, unitaires, E2E mock, build) et backend passés; OWASP a signalé Swagger UI vulnérable et reçu HTTP 429 du NVD sans clé API; Trivy a trouvé des dépendances vulnérables sur l'image Boot 3.5.16. Après migration Boot 4.0.10, le run `50073152350` a passé frontend, backend/Testcontainers et Trivy. Le propriétaire a ensuite ajouté `NVD_API_KEY`; l'analyse a confirmé des CVE dans les ressources statiques Swagger UI. La correction retire l'interface et conserve le contrat Springdoc `/v3/api-docs`. Le build Docker inclut trois tentatives espacées contre les HTTP 429 temporaires de Maven Central. Ces changements restent à vérifier en CI; les seuils OWASP/Trivy restent bloquants.
 
 ## Réglages de revue recommandés
 

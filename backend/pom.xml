@@ -20,7 +20,7 @@
   <properties>
     <java.version>17</java.version>
     <!-- Springdoc 3.x est la ligne compatible avec Spring Boot 4. -->
-    <springdoc.version>3.2.1</springdoc.version>
+    <springdoc.version>3.3.0</springdoc.version>
     <jacoco.version>0.8.16</jacoco.version>
     <testcontainers.version>1.21.4</testcontainers.version>
     <bouncycastle.version>1.87</bouncycastle.version>
@@ -104,10 +104,10 @@
       <artifactId>flyway-database-postgresql</artifactId>
     </dependency>
 
-    <!-- ===== OPENAPI / SWAGGER ===== -->
+    <!-- ===== OPENAPI JSON (Swagger UI intentionally omitted) ===== -->
     <dependency>
       <groupId>org.springdoc</groupId>
-      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+      <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
       <version>${springdoc.version}</version>
     </dependency>
 

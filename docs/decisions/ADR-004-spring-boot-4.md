@@ -11,7 +11,7 @@ Le scan Trivy du 2026-12-17 sur l'image produite par la PR12 a trouvé des vuln�
 
 ## Décision
 
-Migrer le backend vers **Spring Boot 4.0.10**, en gardant la cible Java 17, utiliser springdoc 3.2.1 et le starter Sentry spécifique à Boot 4. Mettre à jour les starters modulaires Boot 4, les tests associés, et actualiser les paquets Alpine de l'image runtime lors de sa construction.
+Migrer le backend vers **Spring Boot 4.0.10**, en gardant la cible Java 17, utiliser springdoc 3.3.0 et le starter Sentry spécifique à Boot 4. Mettre à jour les starters modulaires Boot 4, les tests associés, et actualiser les paquets Alpine de l'image runtime lors de sa construction. Après détection des CVE dans Swagger UI 5.36.0/DOMPurify, retirer l'interface web Swagger UI et garder uniquement le starter API pour préserver `/v3/api-docs`, utilisé par la génération des types frontend.
 
 ## Conséquences
 
@@ -19,6 +19,7 @@ Migrer le backend vers **Spring Boot 4.0.10**, en gardant la cible Java 17, util
 - Le code utilise les nouveaux packages Boot Security et Spring Security 7; les routes protégées utilisent `PathPatternRequestMatcher` avec la méthode HTTP POST.
 - Les tests utilisent les starters Boot 4 dédiés à MVC, sécurité, Jackson 2 de compatibilité et `TestRestTemplate`.
 - Jackson 2 est gardé temporairement pour maintenir la compatibilité des DTO/API existants; une migration Jackson 3 est un travail séparé.
+- L'interface interactive Swagger UI n'est plus livrée; l'OpenAPI JSON reste disponible dans les profils autorisés.
 - La migration suit le guide officiel Boot 4. Les tests d'intégration Testcontainers doivent être validés dans CI, où le daemon Docker est disponible.
 - La configuration prescrite dans le cahier des charges pour Spring Boot 3 est dépassée pour le backend; Java 17 et les autres choix de ce cahier restent inchangés.
 

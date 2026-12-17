@@ -46,11 +46,7 @@ curl -s http://localhost:8080/actuator/health
 # Attendu : {"status":"UP"}
 ```
 
-### 4. Explorer l'API (Swagger UI)
-
-Ouvrir **http://localhost:8080/swagger-ui.html**
-
-### 5. Exporter le contrat OpenAPI pour le frontend
+### 4. Exporter le contrat OpenAPI pour le frontend
 
 ```bash
 curl -s http://localhost:8080/v3/api-docs -o openapi.json
@@ -146,7 +142,6 @@ backend/
 |---|---|---|
 | `GET /actuator/health` | Public | Santé de l'application |
 | `GET /v3/api-docs` | Dev uniquement | Contrat OpenAPI JSON |
-| `GET /swagger-ui.html` | Dev uniquement | Interface Swagger UI |
 
 ---
 
