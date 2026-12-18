@@ -1,6 +1,7 @@
 package bf.fasohoops.api.guardian;
 
 import bf.fasohoops.api.auth.AuthService;
+import bf.fasohoops.api.auth.AuthRateLimiter;
 import bf.fasohoops.api.auth.ClientIpResolver;
 import bf.fasohoops.api.common.pagination.PageResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -33,10 +34,13 @@ public class GuardianConsentController {
 
     private final GuardianConsentService consentService;
     private final ClientIpResolver ipResolver;
+    private final AuthRateLimiter rateLimiter;
 
-    public GuardianConsentController(GuardianConsentService consentService, ClientIpResolver ipResolver) {
+    public GuardianConsentController(GuardianConsentService consentService, ClientIpResolver ipResolver,
+                                     AuthRateLimiter rateLimiter) {
         this.consentService = consentService;
         this.ipResolver = ipResolver;
+        this.rateLimiter = rateLimiter;
     }
 
     @PostMapping("/guardian/invitations")
@@ -54,6 +58,7 @@ public class GuardianConsentController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody AcceptConsentBody body,
             HttpServletRequest request) {
+        rateLimiter.checkOrThrow(AuthRateLimiter.Action.CONSENT_ACCEPT, ipResolver.resolve(request));
         return consentService.acceptInvitation(
                 UUID.fromString(jwt.getSubject()),
                 body.token(),

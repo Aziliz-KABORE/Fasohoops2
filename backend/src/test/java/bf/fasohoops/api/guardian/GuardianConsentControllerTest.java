@@ -1,6 +1,7 @@
 package bf.fasohoops.api.guardian;
 
 import bf.fasohoops.api.auth.AuthService;
+import bf.fasohoops.api.auth.AuthRateLimiter;
 import bf.fasohoops.api.auth.ClientIpResolver;
 import bf.fasohoops.api.common.error.GlobalExceptionHandler;
 import bf.fasohoops.api.common.pagination.PageResponse;
@@ -10,6 +11,7 @@ import bf.fasohoops.api.config.SecurityConfig;
 import bf.fasohoops.api.privacy.MinorAccessService;
 import bf.fasohoops.api.privacy.MinorPrivacyController;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -18,6 +20,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.TestPropertySource;
 
 import java.time.Instant;
 import java.util.List;
@@ -30,10 +33,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest({GuardianConsentController.class, MinorPrivacyController.class})
+@TestPropertySource(properties = "app.security.jwt.secret=test-only-signing-secret-at-least-32-bytes-long")
 @Import({SecurityConfig.class, CorsConfig.class, JwtConfig.class, GlobalExceptionHandler.class, GuardianConsentControllerTest.StubConfig.class})
 class GuardianConsentControllerTest {
 
     @Autowired MockMvc mvc;
+    @Autowired AuthRateLimiter rateLimiter;
+
+    @BeforeEach
+    void resetRateLimiter() {
+        rateLimiter.reset();
+    }
 
     @Test
     void unauthenticatedRequestsReturn401() throws Exception {
@@ -69,14 +79,37 @@ class GuardianConsentControllerTest {
                 .andExpect(jsonPath("$.birthDate").doesNotExist());
     }
 
+    @Test
+    void consentAcceptIsRateLimited() throws Exception {
+        UUID guardianId = UUID.randomUUID();
+        for (int attempt = 0; attempt < 10; attempt++) {
+            mvc.perform(post("/api/v1/consent/accept")
+                            .with(csrf())
+                            .with(jwt().jwt(j -> j.subject(guardianId.toString()).claim("role", "GUARDIAN")))
+                            .contentType("application/json")
+                            .content("{\"token\":\"token-" + attempt + "\",\"consentVersion\":\"v1.0\",\"relationship\":\"PARENT\"}"))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(post("/api/v1/consent/accept")
+                        .with(csrf())
+                        .with(jwt().jwt(j -> j.subject(guardianId.toString()).claim("role", "GUARDIAN")))
+                        .contentType("application/json")
+                        .content("{\"token\":\"token-10\",\"consentVersion\":\"v1.0\",\"relationship\":\"PARENT\"}"))
+                .andExpect(status().isTooManyRequests());
+    }
+
     @TestConfiguration
     static class StubConfig {
         @Bean ClientIpResolver clientIpResolver() {
             return new ClientIpResolver(List.of("127.0.0.1/32", "::1/128"));
         }
 
+        @Bean AuthRateLimiter authRateLimiter() {
+            return new AuthRateLimiter(java.time.Duration.ofMinutes(1), 5, 10, 30, 5, 10, 10);
+        }
+
         @Bean GuardianConsentService guardianConsentService() {
-            return new GuardianConsentService(null, null) {
+            return new GuardianConsentService(null, null, false) {
                 @Override
                 public ConsentRecord acceptInvitation(UUID guardianAccountId, String rawToken, String consentVersion, String relationship, String clientIp) {
                     return new ConsentRecord(UUID.randomUUID(), UUID.randomUUID(), guardianAccountId,

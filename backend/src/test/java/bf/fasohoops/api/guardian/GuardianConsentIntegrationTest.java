@@ -12,11 +12,18 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -26,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("test")
+@TestPropertySource(properties = "app.guardian.invitations.enabled=true")
 @Import({PostgresTestContainerConfiguration.class, GuardianConsentIntegrationTest.CaptureConfig.class})
 class GuardianConsentIntegrationTest {
 
@@ -61,6 +69,9 @@ class GuardianConsentIntegrationTest {
             agentId = auth.register(new AuthService.RegisterRequest(
                     agentEmail, "correct-horse-battery-42", "Agent Sportif", "AGENT", "Ouagadougou"), "127.0.0.1").user().id();
 
+            jdbc.update("UPDATE accounts SET email_verified=TRUE, email_verified_at=NOW() WHERE id IN (?,?,?,?,?)",
+                    playerId, g1Id, g2Id, g3Id, agentId);
+
             final UUID pId = playerId;
             final UUID agId = agentId;
 
@@ -73,9 +84,16 @@ class GuardianConsentIntegrationTest {
             consentService.createInvitation(pId, g1Email, "127.0.0.1");
             String token1 = capturedInvites.tokens.get(g1Email);
             assertNotNull(token1);
+            var wrongGuardian = assertThrows(AuthService.AuthFailure.class,
+                    () -> consentService.acceptInvitation(g2Id, token1, "v1.0", "PARENT", "127.0.0.1"));
+            assertEquals("INVALID_OR_EXPIRED_INVITATION", wrongGuardian.code());
             var consent1 = consentService.acceptInvitation(g1Id, token1, "v1.0", "PARENT", "127.0.0.1");
             assertEquals("GRANTED", consent1.status());
             assertEquals("v1.0", consent1.consentVersion());
+            String textHash = jdbc.queryForObject(
+                    "SELECT consent_text_hash FROM guardian_consents WHERE id=?", String.class, consent1.id());
+            assertNotNull(textHash);
+            assertEquals(64, textHash.length());
 
             // Replaying same invitation token fails
             final UUID guardian1 = g1Id;
@@ -99,6 +117,9 @@ class GuardianConsentIntegrationTest {
 
             // 4. Guardian 2 accepted, Guardian 3 blocked (max 2 guardians)
             consentService.createInvitation(pId, g2Email, "127.0.0.1");
+            var versionErr = assertThrows(AuthService.AuthFailure.class,
+                    () -> consentService.acceptInvitation(g2Id, capturedInvites.tokens.get(g2Email), "v0.9", "PARENT", "127.0.0.1"));
+            assertEquals(409, versionErr.status());
             consentService.acceptInvitation(g2Id, capturedInvites.tokens.get(g2Email), "v1.0", "LEGAL_GUARDIAN", "127.0.0.1");
             var maxErr = assertThrows(AuthService.AuthFailure.class,
                     () -> consentService.createInvitation(pId, g3Email, "127.0.0.1"));
@@ -122,6 +143,55 @@ class GuardianConsentIntegrationTest {
             if (g2Id != null) jdbc.update("DELETE FROM accounts WHERE id=?", g2Id);
             if (g3Id != null) jdbc.update("DELETE FROM accounts WHERE id=?", g3Id);
             if (agentId != null) jdbc.update("DELETE FROM accounts WHERE id=?", agentId);
+        }
+    }
+
+    @Test
+    void concurrentAcceptancesNeverCreateMoreThanTwoActiveLinks() throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        UUID playerId = auth.register(new AuthService.RegisterRequest(
+                "concurrent-player-" + suffix + "@example.test", "correct-horse-battery-42", "Joueur Concurrent", "PLAYER", "Banfora"), "127.0.0.1").user().id();
+        UUID g1 = auth.register(new AuthService.RegisterRequest(
+                "concurrent-g1-" + suffix + "@example.test", "correct-horse-battery-42", "Tuteur Concurrent 1", "GUARDIAN", "Banfora"), "127.0.0.1").user().id();
+        UUID g2 = auth.register(new AuthService.RegisterRequest(
+                "concurrent-g2-" + suffix + "@example.test", "correct-horse-battery-42", "Tuteur Concurrent 2", "GUARDIAN", "Banfora"), "127.0.0.1").user().id();
+        UUID g3 = auth.register(new AuthService.RegisterRequest(
+                "concurrent-g3-" + suffix + "@example.test", "correct-horse-battery-42", "Tuteur Concurrent 3", "GUARDIAN", "Banfora"), "127.0.0.1").user().id();
+        try {
+            jdbc.update("UPDATE accounts SET email_verified=TRUE, email_verified_at=NOW() WHERE id IN (?,?,?,?)", playerId, g1, g2, g3);
+            String e1 = "concurrent-g1-" + suffix + "@example.test";
+            String e2 = "concurrent-g2-" + suffix + "@example.test";
+            String e3 = "concurrent-g3-" + suffix + "@example.test";
+            consentService.createInvitation(playerId, e1, "127.0.0.1");
+            consentService.createInvitation(playerId, e2, "127.0.0.1");
+            consentService.createInvitation(playerId, e3, "127.0.0.1");
+            CountDownLatch start = new CountDownLatch(1);
+            ExecutorService pool = Executors.newFixedThreadPool(3);
+            List<Future<?>> futures = new ArrayList<>();
+            for (UUID guardian : List.of(g1, g2, g3)) {
+                String email = guardian.equals(g1) ? e1 : guardian.equals(g2) ? e2 : e3;
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        consentService.acceptInvitation(guardian, capturedInvites.tokens.get(email), "v1.0", "PARENT", "127.0.0.1");
+                    } catch (AuthService.AuthFailure ignored) {
+                        // The third acceptance is expected to be rejected by the max-two rule.
+                    }
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> future : futures) future.get();
+            pool.shutdown();
+            Integer active = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM guardian_links WHERE player_account_id=? AND status='ACTIVE'", Integer.class, playerId);
+            assertNotNull(active);
+            assertTrue(active <= 2, "concurrent acceptance must never create more than two active links");
+        } finally {
+            jdbc.update("DELETE FROM accounts WHERE id=?", playerId);
+            jdbc.update("DELETE FROM accounts WHERE id=?", g1);
+            jdbc.update("DELETE FROM accounts WHERE id=?", g2);
+            jdbc.update("DELETE FROM accounts WHERE id=?", g3);
         }
     }
 

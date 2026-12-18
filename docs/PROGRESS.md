@@ -18,6 +18,12 @@ This file is the project source of truth. Statuses are: `✅ verified`, `written
 
 ## Current truth
 
+Étape 2 : implémentée, revue en cours, non validée.
+
+`ExifStripper` : non branché.
+
+Les invitations guardian sont non opérationnelles tant que `guardian.invitations.enabled=false` ; aucun fournisseur e-mail n'est activé.
+
 - Auth routes exist in `backend/src/main/java/bf/fasohoops/api/auth/AuthController.java`; owner-provided `mvn verify` is ✅ verified (2026-12-05, Temurin/OpenJDK 21.0.13.102, 20 tests, 0 failures).
 - The home route renders the existing home page through Next App Router; product completion remains ⏳ to do.
 - Player pages use MSW contracts, but no backend player controller exists; Phase B is ⏳ to do.

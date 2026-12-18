@@ -91,6 +91,7 @@ CREATE TABLE guardian_consents (
     guardian_account_id UUID NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
     consent_version VARCHAR(32) NOT NULL,
     consent_text TEXT NOT NULL,
+    consent_text_hash CHAR(64) NOT NULL,
     status VARCHAR(20) NOT NULL CHECK (status IN ('GRANTED', 'REVOKED')),
     granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     revoked_at TIMESTAMPTZ,

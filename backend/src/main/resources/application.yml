@@ -60,6 +60,10 @@ sentry:
 
 # Config applicative personnalisée
 app:
+  guardian:
+    # Invitation delivery is intentionally disabled until an e-mail provider is selected and integrated.
+    invitations:
+      enabled: ${GUARDIAN_INVITATIONS_ENABLED:false}
   security:
     trusted-proxies: ${TRUSTED_PROXIES:127.0.0.1/32,::1/128}
     rate-limit:

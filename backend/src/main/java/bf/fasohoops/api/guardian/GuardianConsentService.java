@@ -6,6 +6,8 @@ import bf.fasohoops.api.common.pagination.PageResponse;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,11 +40,15 @@ public class GuardianConsentService {
 
     private final JdbcTemplate jdbc;
     private final GuardianNotificationPort notificationPort;
+    private final boolean invitationsEnabled;
     private final SecureRandom random = new SecureRandom();
 
-    public GuardianConsentService(JdbcTemplate jdbc, GuardianNotificationPort notificationPort) {
+    @Autowired
+    public GuardianConsentService(JdbcTemplate jdbc, GuardianNotificationPort notificationPort,
+                                  @Value("${app.guardian.invitations.enabled:false}") boolean invitationsEnabled) {
         this.jdbc = jdbc;
         this.notificationPort = notificationPort;
+        this.invitationsEnabled = invitationsEnabled;
     }
 
     @Transactional
@@ -69,7 +75,9 @@ public class GuardianConsentService {
                 "INSERT INTO guardian_invitations(token_hash, player_account_id, invited_email, expires_at) VALUES (?,?,?,?)",
                 hash(rawToken), playerAccountId, normalizedEmail, Timestamp.from(expiresAt));
 
-        notificationPort.sendGuardianInvitation(playerAccountId, normalizedEmail, rawToken, expiresAt);
+        if (invitationsEnabled) {
+            notificationPort.sendGuardianInvitation(playerAccountId, normalizedEmail, rawToken, expiresAt);
+        }
         return new InvitationCreated(normalizedEmail, expiresAt);
     }
 
@@ -87,14 +95,19 @@ public class GuardianConsentService {
 
         String tokenHash = hash(rawToken.trim());
         var rows = jdbc.query(
-                "SELECT player_account_id, expires_at, accepted_at, revoked_at "
-                        + "FROM guardian_invitations WHERE token_hash=? FOR UPDATE",
+                "SELECT i.player_account_id, i.expires_at, i.accepted_at, i.revoked_at, "
+                        + "i.invited_email, a.email, a.email_verified "
+                        + "FROM guardian_invitations i JOIN accounts a ON a.id=? "
+                        + "WHERE i.token_hash=? FOR UPDATE",
                 (rs, n) -> new Object[]{
                         rs.getObject("player_account_id", UUID.class),
                         rs.getTimestamp("expires_at").toInstant(),
                         rs.getTimestamp("accepted_at"),
-                        rs.getTimestamp("revoked_at")
-                }, tokenHash);
+                        rs.getTimestamp("revoked_at"),
+                        rs.getString("invited_email"),
+                        rs.getString("email"),
+                        rs.getBoolean("email_verified")
+                }, guardianAccountId, tokenHash);
         if (rows.isEmpty()) {
             throw new AuthService.AuthFailure(400, "INVALID_OR_EXPIRED_INVITATION",
                     "Cette invitation tuteur est invalide ou expirée.");
@@ -103,14 +116,24 @@ public class GuardianConsentService {
         Object[] row = rows.get(0);
         UUID playerAccountId = (UUID) row[0];
         Instant expiresAt = (Instant) row[1];
+        String invitedEmail = (String) row[4];
+        String accountEmail = (String) row[5];
+        boolean emailVerified = (Boolean) row[6];
+        if (!emailVerified || !invitedEmail.equalsIgnoreCase(accountEmail)) {
+            throw new AuthService.AuthFailure(400, "INVALID_OR_EXPIRED_INVITATION",
+                    "Cette invitation tuteur est invalide ou expirée.");
+        }
         if (row[2] != null || row[3] != null || expiresAt.isBefore(Instant.now())) {
             throw new AuthService.AuthFailure(400, "INVALID_OR_EXPIRED_INVITATION",
                     "Cette invitation tuteur est invalide ou expirée.");
         }
         if (playerAccountId.equals(guardianAccountId)) {
-            throw new AuthService.AuthFailure(400, "INVALID_GUARDIAN_LINK",
-                    "Un joueur ne peut pas être son propre tuteur.");
+            throw new AuthService.AuthFailure(400, "INVALID_OR_EXPIRED_INVITATION",
+                    "Cette invitation tuteur est invalide ou expirée.");
         }
+
+        // Serialize all acceptances for one player before counting active links.
+        jdbc.queryForObject("SELECT id FROM accounts WHERE id=? FOR UPDATE", UUID.class, playerAccountId);
 
         String existingLinkStatus = jdbc.query(
                 "SELECT status FROM guardian_links WHERE player_account_id=? AND guardian_account_id=?",
@@ -138,12 +161,16 @@ public class GuardianConsentService {
         }
 
         String version = (consentVersion == null || consentVersion.isBlank()) ? DEFAULT_CONSENT_VERSION : consentVersion.trim();
+        if (!DEFAULT_CONSENT_VERSION.equals(version)) {
+            throw new AuthService.AuthFailure(409, "CONSENT_VERSION_MISMATCH",
+                    "La version du consentement n'est plus valide.");
+        }
         UUID consentId = UUID.randomUUID();
         Instant now = Instant.now();
         jdbc.update(
-                "INSERT INTO guardian_consents(id, player_account_id, guardian_account_id, consent_version, consent_text, status, granted_at, actor_account_id, client_ip) "
-                        + "VALUES (?,?,?,?,?,'GRANTED',?,?,?)",
-                consentId, playerAccountId, guardianAccountId, version, DEFAULT_CONSENT_TEXT,
+                "INSERT INTO guardian_consents(id, player_account_id, guardian_account_id, consent_version, consent_text, consent_text_hash, status, granted_at, actor_account_id, client_ip) "
+                        + "VALUES (?,?,?,?,?,?,'GRANTED',?,?,?)",
+                consentId, playerAccountId, guardianAccountId, version, DEFAULT_CONSENT_TEXT, hash(DEFAULT_CONSENT_TEXT),
                 Timestamp.from(now), guardianAccountId, safeIp(clientIp));
 
         jdbc.update("UPDATE guardian_invitations SET accepted_at=NOW() WHERE token_hash=?", tokenHash);
@@ -185,9 +212,9 @@ public class GuardianConsentService {
 
         UUID revokeAuditId = UUID.randomUUID();
         jdbc.update(
-                "INSERT INTO guardian_consents(id, player_account_id, guardian_account_id, consent_version, consent_text, status, granted_at, revoked_at, actor_account_id, client_ip) "
-                        + "VALUES (?,?,?,?,?,'REVOKED',?,?,?,?)",
-                revokeAuditId, playerAccountId, guardianAccountId, DEFAULT_CONSENT_VERSION, DEFAULT_CONSENT_TEXT,
+                "INSERT INTO guardian_consents(id, player_account_id, guardian_account_id, consent_version, consent_text, consent_text_hash, status, granted_at, revoked_at, actor_account_id, client_ip) "
+                        + "VALUES (?,?,?,?,?,?,'REVOKED',?,?,?,?)",
+                revokeAuditId, playerAccountId, guardianAccountId, DEFAULT_CONSENT_VERSION, DEFAULT_CONSENT_TEXT, hash(DEFAULT_CONSENT_TEXT),
                 Timestamp.from(now), Timestamp.from(now), guardianAccountId, safeIp(clientIp));
 
         return new ConsentRecord(revokeAuditId, playerAccountId, guardianAccountId, DEFAULT_CONSENT_VERSION, "REVOKED", now, now);
