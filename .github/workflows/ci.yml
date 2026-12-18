@@ -126,6 +126,8 @@ jobs:
             echo "::error title=NVD_API_KEY is missing::Request a key at https://nvd.nist.gov/developers/request-an-api-key, then save it as the NVD_API_KEY Actions repository secret."
             exit 1
           fi
+          http_code=$(curl -sS -o /dev/null -w "%{http_code}" -H "apiKey: $NVD_API_KEY" "https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=1" || echo "000")
+          echo "NVD API probe HTTP status: $http_code"
 
       - name: Cache OWASP NVD database
         uses: actions/cache@v4
