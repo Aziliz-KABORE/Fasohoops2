@@ -127,6 +127,14 @@ jobs:
             exit 1
           fi
 
+      - name: Cache OWASP NVD database
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: owasp-nvd-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            owasp-nvd-${{ runner.os }}-
+
       - name: Check dependencies (fail on CVSS 9+)
         working-directory: backend
         env:
@@ -136,8 +144,9 @@ jobs:
             if ./mvnw -B org.owasp:dependency-check-maven:check \
               -DfailBuildOnCVSS=9 \
               -DnvdApiKey="$NVD_API_KEY" \
-              -DnvdMaxRetryCount=10 \
-              -DnvdApiDelay=4000; then
+              -DnvdMaxRetryCount=15 \
+              -DnvdApiDelay=8000 \
+              -DnvdValidForHours=24; then
               exit 0
             fi
             if [[ "$attempt" -lt 3 ]]; then
