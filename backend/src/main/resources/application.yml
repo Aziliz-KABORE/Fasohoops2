@@ -61,6 +61,17 @@ sentry:
 # Config applicative personnalisée
 app:
   security:
+    trusted-proxies: ${TRUSTED_PROXIES:127.0.0.1/32,::1/128}
+    rate-limit:
+      window: ${AUTH_RATE_LIMIT_WINDOW:PT1M}
+      register-max: ${AUTH_RATE_LIMIT_REGISTER:5}
+      login-max: ${AUTH_RATE_LIMIT_LOGIN:10}
+      refresh-max: ${AUTH_RATE_LIMIT_REFRESH:30}
+      password-reset-max: ${AUTH_RATE_LIMIT_PASSWORD_RESET:5}
+      email-verify-max: ${AUTH_RATE_LIMIT_EMAIL_VERIFY:10}
+      mfa-verify-max: ${AUTH_RATE_LIMIT_MFA_VERIFY:10}
+    mfa:
+      encryption-key: ${MFA_ENCRYPTION_KEY:}
     cookie:
       secure: ${COOKIE_SECURE:false}
     jwt:
