@@ -84,8 +84,9 @@ class GuardianConsentIntegrationTest {
             consentService.createInvitation(pId, g1Email, "127.0.0.1");
             String token1 = capturedInvites.tokens.get(g1Email);
             assertNotNull(token1);
+            final UUID guardian2 = g2Id;
             var wrongGuardian = assertThrows(AuthService.AuthFailure.class,
-                    () -> consentService.acceptInvitation(g2Id, token1, "v1.0", "PARENT", "127.0.0.1"));
+                    () -> consentService.acceptInvitation(guardian2, token1, "v1.0", "PARENT", "127.0.0.1"));
             assertEquals("INVALID_OR_EXPIRED_INVITATION", wrongGuardian.code());
             var consent1 = consentService.acceptInvitation(g1Id, token1, "v1.0", "PARENT", "127.0.0.1");
             assertEquals("GRANTED", consent1.status());
@@ -117,10 +118,11 @@ class GuardianConsentIntegrationTest {
 
             // 4. Guardian 2 accepted, Guardian 3 blocked (max 2 guardians)
             consentService.createInvitation(pId, g2Email, "127.0.0.1");
+            String token2 = capturedInvites.tokens.get(g2Email);
             var versionErr = assertThrows(AuthService.AuthFailure.class,
-                    () -> consentService.acceptInvitation(g2Id, capturedInvites.tokens.get(g2Email), "v0.9", "PARENT", "127.0.0.1"));
+                    () -> consentService.acceptInvitation(guardian2, token2, "v0.9", "PARENT", "127.0.0.1"));
             assertEquals(409, versionErr.status());
-            consentService.acceptInvitation(g2Id, capturedInvites.tokens.get(g2Email), "v1.0", "LEGAL_GUARDIAN", "127.0.0.1");
+            consentService.acceptInvitation(guardian2, token2, "v1.0", "LEGAL_GUARDIAN", "127.0.0.1");
             var maxErr = assertThrows(AuthService.AuthFailure.class,
                     () -> consentService.createInvitation(pId, g3Email, "127.0.0.1"));
             assertEquals(409, maxErr.status());
