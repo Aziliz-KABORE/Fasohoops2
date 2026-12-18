@@ -95,24 +95,21 @@ backend/
 │   ├── config/
 │   │   ├── SecurityConfig.java        # Spring Security, CSRF et bearer JWT
 │   │   ├── CorsConfig.java            # CORS liste blanche
-│   │   └── OpenApiConfig.java         # OpenAPI 3.1
-│   ├── auth/                          # Étape 1 : authentification
-│   ├── user/                          # Étape 1 : comptes utilisateurs
-│   ├── profile/                       # Étape 3 : profils et liens
-│   ├── search/                        # Étape 6 : recherche
-│   ├── offer/                         # Étape 7 : offres et candidatures
-│   ├── messaging/                     # Étape 8 : messagerie temps réel
-│   ├── event/                         # Étape 9 : événements
-│   ├── stats/                         # Étape 10 : statistiques
-│   ├── admin/                         # Étape 11 : administration
-│   └── payment/                       # Étape 12 : paiement CinetPay
+│   │   ├── JwtConfig.java             # Signature/validation JWT HS256
+│   │   ├── CsrfController.java        # Endpoint /api/v1/auth/csrf
+│   │   ├── CookieAuthOriginFilter.java
+│   │   ├── SpaCsrfTokenRequestHandler.java
+│   │   ├── SecurityProblemResponses.java
+│   │   └── OpenApiConfig.java         # OpenAPI 3.1 (/v3/api-docs)
+│   └── auth/                          # Étape 1 : inscription, login, refresh, logout, /me
 ├── src/main/resources/
 │   ├── application.yml                # Config commune
 │   ├── application-dev.yml            # Profil développement
 │   ├── application-test.yml           # Profil tests (Testcontainers)
 │   ├── application-prod.yml           # Profil production
 │   └── db/migration/
-│       └── V1__init_schema.sql        # Migration Flyway initiale
+│       ├── V1__init_schema.sql        # Migration Flyway initiale
+│       └── V2__auth_accounts_and_refresh_tokens.sql
 ├── src/test/java/bf/fasohoops/api/
 │   ├── AbstractIntegrationTest.java   # Base Testcontainers PostgreSQL
 │   ├── ApplicationContextTest.java    # AC-0-1
@@ -140,8 +137,14 @@ backend/
 
 | Endpoint | Accès | Description |
 |---|---|---|
+| `GET /api/v1/auth/csrf` | Public | Initialise le cookie CSRF `XSRF-TOKEN` |
+| `POST /api/v1/auth/register` | Public | Inscription + cookie `refresh_token` |
+| `POST /api/v1/auth/login` | Public | Connexion + access JWT + cookie `refresh_token` |
+| `POST /api/v1/auth/refresh` | Public (cookie) | Rotation du refresh token |
+| `POST /api/v1/auth/logout` | Authentifié | Révocation de la famille de tokens |
+| `GET /api/v1/auth/me` | Authentifié | Compte courant |
 | `GET /actuator/health` | Public | Santé de l'application |
-| `GET /v3/api-docs` | Dev uniquement | Contrat OpenAPI JSON |
+| `GET /v3/api-docs` | Dev uniquement | Contrat OpenAPI JSON (Swagger UI désactivé) |
 
 ---
 
@@ -165,9 +168,11 @@ npx openapi-typescript http://localhost:8080/v3/api-docs -o src/types/api.d.ts
 
 | Job | Déclencheur | Description |
 |---|---|---|
-| Build & Test | Push sur main/develop, PR | `./mvnw clean verify` + rapport JaCoCo |
-| OWASP Dependency Check | Push sur main | Analyse des vulnérabilités des dépendances |
-| Docker Build + Trivy | Push sur main | Scan de l'image Docker |
+| Frontend CI | Push / PR sur `dev`, `main` | Lint, typecheck, tests et build Next.js |
+| Backend CI | Push / PR sur `dev`, `main` | `./mvnw -B clean verify` + rapport JaCoCo |
+| OWASP Dependency Check | Push / PR sur `dev`, `main` | Scan CVE dépendances (CVSS 9+) |
+| Docker Build & Trivy Scan | Push / PR sur `dev`, `main` | Scan de l'image Docker (CRITICAL, HIGH) |
+| Build & Test | Push / PR sur `dev`, `main` | Agrégateur requis sur `dev-rules` |
 
 ---
 
