@@ -75,8 +75,10 @@ export default function RegisterPage() {
     setServerError(null);
     try {
       const data = await registerApi(values);
-      setSession(data.accessToken, data.user);
-      router.replace(getHomeRouteForRole(data.user.role));
+      if (data.accessToken && data.user) {
+        setSession(data.accessToken, data.user);
+        router.replace(getHomeRouteForRole(data.user.role));
+      }
     } catch (err) {
       setServerError(mapToAppError(err).message);
     }
