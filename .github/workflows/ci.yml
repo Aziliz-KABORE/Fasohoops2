@@ -142,12 +142,13 @@ jobs:
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
         run: |
+          CLEAN_NVD_KEY="$(printf '%s' "$NVD_API_KEY" | tr -d '\r\n[:space:]')"
           for attempt in 1 2 3; do
-            if ./mvnw -B org.owasp:dependency-check-maven:check \
+            if ./mvnw -B org.owasp:dependency-check-maven:12.1.0:check \
               -DfailBuildOnCVSS=9 \
-              -DnvdApiKey="$NVD_API_KEY" \
-              -DnvdMaxRetryCount=15 \
-              -DnvdApiDelay=8000 \
+              -DnvdApiKey="$CLEAN_NVD_KEY" \
+              -DnvdMaxRetryCount=10 \
+              -DnvdApiDelay=3500 \
               -DnvdValidForHours=24; then
               exit 0
             fi
