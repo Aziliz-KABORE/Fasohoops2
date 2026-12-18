@@ -1,5 +1,6 @@
 package bf.fasohoops.api.auth;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -32,6 +33,7 @@ public class AuthRateLimiter {
     private final Duration windowDuration;
     private final Clock clock;
 
+    @Autowired
     public AuthRateLimiter(
             @Value("${app.security.rate-limit.window:PT1M}") Duration windowDuration,
             @Value("${app.security.rate-limit.register-max:5}") int registerMax,

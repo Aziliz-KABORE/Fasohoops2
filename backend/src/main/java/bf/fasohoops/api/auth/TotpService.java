@@ -1,5 +1,6 @@
 package bf.fasohoops.api.auth;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -34,6 +35,7 @@ public class TotpService {
     private final SecureRandom random = new SecureRandom();
     private final Clock clock;
 
+    @Autowired
     public TotpService(@Value("${app.security.jwt.secret}") String jwtSecret,
                        @Value("${app.security.mfa.encryption-key:}") String mfaEncryptionKey) {
         this(jwtSecret, mfaEncryptionKey, Clock.systemUTC());
