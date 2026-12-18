@@ -47,7 +47,7 @@ CREATE INDEX mfa_challenges_account_idx ON mfa_challenges(account_id);
 
 CREATE TABLE auth_audit_logs (
     id UUID PRIMARY KEY,
-    account_id UUID REFERENCES accounts(id) ON DELETE SET NULL,
+    account_id UUID,
     event_type VARCHAR(50) NOT NULL,
     client_ip VARCHAR(45),
     outcome VARCHAR(20) NOT NULL CHECK (outcome IN ('SUCCESS', 'FAILURE', 'BLOCKED')),
