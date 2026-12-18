@@ -7,6 +7,8 @@ export const mockUsers: AuthUser[] = [
     fullName: 'Amadou Ouédraogo',
     role: 'PLAYER',
     validationStatus: 'APPROVED',
+    emailVerified: true,
+    mfaEnabled: false,
   },
   {
     id: 'usr-club-pending',
@@ -14,6 +16,8 @@ export const mockUsers: AuthUser[] = [
     fullName: 'ASFB Bobo-Dioulasso',
     role: 'CLUB',
     validationStatus: 'PENDING',
+    emailVerified: true,
+    mfaEnabled: false,
   },
   {
     id: 'usr-admin-1',
@@ -21,6 +25,8 @@ export const mockUsers: AuthUser[] = [
     fullName: 'Direction Technique FEBBA',
     role: 'ADMIN',
     validationStatus: 'APPROVED',
+    emailVerified: true,
+    mfaEnabled: true,
   },
 ];
 
