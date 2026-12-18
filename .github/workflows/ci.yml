@@ -149,7 +149,8 @@ jobs:
               -DnvdApiKey="$CLEAN_NVD_KEY" \
               -DnvdMaxRetryCount=10 \
               -DnvdApiDelay=3500 \
-              -DnvdValidForHours=24; then
+              -DnvdValidForHours=24 \
+              -DossindexAnalyzerEnabled=false; then
               exit 0
             fi
             if [[ "$attempt" -lt 3 ]]; then
