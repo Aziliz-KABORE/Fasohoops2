@@ -17,7 +17,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.dao.DataIntegrityViolationException;
 import jakarta.validation.ConstraintViolationException;
+import bf.fasohoops.api.auth.AuthRateLimiter;
 import bf.fasohoops.api.auth.AuthService;
+import org.springframework.http.HttpHeaders;
 
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -46,6 +48,17 @@ public class GlobalExceptionHandler {
                 .title(status.getReasonPhrase()).status(status.value()).code(ex.code())
                 .detail(ex.getMessage()).instance(request.getRequestURI()).build();
         return problem(status, body);
+    }
+
+    @ExceptionHandler(AuthRateLimiter.RateLimitExceededException.class)
+    public ResponseEntity<ApiError> handleRateLimit(AuthRateLimiter.RateLimitExceededException ex, HttpServletRequest request) {
+        ApiError body = ApiError.builder().type(BASE_TYPE + "rate_limit_exceeded")
+                .title("Trop de requêtes").status(HttpStatus.TOO_MANY_REQUESTS.value()).code("RATE_LIMIT_EXCEEDED")
+                .detail(ex.getMessage()).instance(request.getRequestURI()).build();
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()))
+                .contentType(MediaType.parseMediaType(PROBLEM_JSON))
+                .body(body);
     }
 
     // -------------------------------------------------------------------------
