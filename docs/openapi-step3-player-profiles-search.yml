@@ -1,0 +1,169 @@
+openapi: 3.1.0
+info:
+  title: FasoHoops.BF — Step 3 Player Profiles & Search (planned)
+  version: 0.1.0
+  description: Contract only. This file does not implement the endpoints.
+servers:
+  - url: https://api.fasohoops.bf
+paths:
+  /api/v1/players:
+    get:
+      summary: Search discoverable player profiles
+      operationId: searchPlayers
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - $ref: '#/components/parameters/Sort'
+        - { name: city, in: query, schema: { type: string, maxLength: 60 } }
+        - { name: position, in: query, schema: { $ref: '#/components/schemas/Position' } }
+        - { name: ageCategory, in: query, schema: { $ref: '#/components/schemas/AgeCategory' } }
+        - { name: level, in: query, schema: { $ref: '#/components/schemas/Level' } }
+      responses:
+        '200':
+          description: Role-filtered player results
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicPlayerPage' }
+        '400': { $ref: '#/components/responses/InvalidRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/players/{playerId}:
+    get:
+      summary: Get a role-filtered player profile
+      operationId: getPlayerProfile
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/PlayerId'
+      responses:
+        '200':
+          description: One of the role-specific DTOs, selected server-side
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/PublicPlayerProfile'
+                  - $ref: '#/components/schemas/OwnerPlayerProfile'
+                  - $ref: '#/components/schemas/GuardianPlayerProfile'
+                  - $ref: '#/components/schemas/ValidatedRecruiterPlayerProfile'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/players/me:
+    get:
+      summary: Get the authenticated owner's complete player profile
+      operationId: getMyPlayerProfile
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Owner DTO
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OwnerPlayerProfile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    PlayerId:
+      name: playerId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    Size:
+      name: size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+    Sort:
+      name: sort
+      in: query
+      description: Allowed fields only; format field,asc or field,desc.
+      schema:
+        type: string
+        enum: [createdAt, updatedAt, displayName, ageCategory, city, position, level]
+        default: updatedAt,desc
+  schemas:
+    PublicPlayerProfile:
+      type: object
+      required: [id, displayName, ageCategory, position, level, city, contactVisible]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string, description: Public display name; no public last name for minors }
+        ageCategory: { $ref: '#/components/schemas/AgeCategory' }
+        position: { $ref: '#/components/schemas/Position' }
+        level: { $ref: '#/components/schemas/Level' }
+        city: { type: string }
+        contactVisible: { type: boolean, const: false }
+        photoUrl: { type: string, format: uri, nullable: true, description: Null for minors }
+    OwnerPlayerProfile:
+      allOf:
+        - $ref: '#/components/schemas/PublicPlayerProfile'
+        - type: object
+          properties:
+            fullName: { type: string }
+            birthDate: { type: string, format: date }
+            discoverable: { type: boolean }
+            phone: { type: string, nullable: true }
+            email: { type: string, format: email }
+    GuardianPlayerProfile:
+      allOf:
+        - $ref: '#/components/schemas/PublicPlayerProfile'
+        - type: object
+          properties:
+            consentStatus: { type: string, enum: [GRANTED, REVOKED] }
+            accessReason: { type: string, const: linked_guardian }
+    ValidatedRecruiterPlayerProfile:
+      allOf:
+        - $ref: '#/components/schemas/PublicPlayerProfile'
+        - type: object
+          properties:
+            accessReason: { type: string, const: validated_recruiter }
+            profileSummary: { type: string, maxLength: 1000 }
+    PublicPlayerPage:
+      type: object
+      required: [items, page, size, totalElements, totalPages]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PublicPlayerProfile' }
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 50 }
+        totalElements: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    AgeCategory:
+      type: string
+      enum: [U15, U18, U20]
+    Position:
+      type: string
+      enum: [POINT_GUARD, SHOOTING_GUARD, SMALL_FORWARD, POWER_FORWARD, CENTER]
+    Level:
+      type: string
+      enum: [DEBUTANT, INTERMEDIAIRE, AVANCE, SEMI_PRO, PRO]
+    ApiError:
+      type: object
+      required: [type, title, status, code, detail]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, enum: [VALIDATION_FAILED, INVALID_SORT_FIELD, UNAUTHORIZED, FORBIDDEN, NOT_FOUND] }
+        detail: { type: string }
+        instance: { type: string }
+  responses:
+    InvalidRequest:
+      description: Invalid filter, sort field, or page size
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } }
+    Unauthorized:
+      description: Authentication required
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } }
+    Forbidden:
+      description: Role, validation, consent, or ownership denies access
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } }
+    NotFound:
+      description: Player not found or not visible to the caller
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/ApiError' } } }

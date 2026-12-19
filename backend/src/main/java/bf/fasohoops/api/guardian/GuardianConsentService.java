@@ -40,15 +40,23 @@ public class GuardianConsentService {
 
     private final JdbcTemplate jdbc;
     private final GuardianNotificationPort notificationPort;
+    private final GuardianEmailFingerprint emailFingerprint;
     private final boolean invitationsEnabled;
     private final SecureRandom random = new SecureRandom();
 
     @Autowired
     public GuardianConsentService(JdbcTemplate jdbc, GuardianNotificationPort notificationPort,
-                                  @Value("${app.guardian.invitations.enabled:false}") boolean invitationsEnabled) {
+                                  @Value("${app.guardian.invitations.enabled:false}") boolean invitationsEnabled,
+                                  GuardianEmailFingerprint emailFingerprint) {
         this.jdbc = jdbc;
         this.notificationPort = notificationPort;
         this.invitationsEnabled = invitationsEnabled;
+        this.emailFingerprint = emailFingerprint;
+    }
+
+    public GuardianConsentService(JdbcTemplate jdbc, GuardianNotificationPort notificationPort,
+                                  boolean invitationsEnabled) {
+        this(jdbc, notificationPort, invitationsEnabled, new GuardianEmailFingerprint("test-only-guardian-key", "v1"));
     }
 
     @Transactional
@@ -70,14 +78,16 @@ public class GuardianConsentService {
 
         jdbc.update(
                 "UPDATE guardian_invitations SET revoked_at=NOW() "
-                        + "WHERE player_account_id=? AND invited_email=? AND accepted_at IS NULL AND revoked_at IS NULL",
-                playerAccountId, normalizedEmail);
+                        + "WHERE player_account_id=? AND invited_email_hmac=? AND accepted_at IS NULL AND revoked_at IS NULL",
+                playerAccountId, emailFingerprint.fingerprint(normalizedEmail));
 
         String rawToken = randomToken();
         Instant expiresAt = Instant.now().plus(INVITATION_TTL);
         jdbc.update(
-                "INSERT INTO guardian_invitations(token_hash, player_account_id, invited_email, expires_at) VALUES (?,?,?,?)",
-                hash(rawToken), playerAccountId, normalizedEmail, Timestamp.from(expiresAt));
+                "INSERT INTO guardian_invitations(token_hash, player_account_id, invited_email, invited_email_hmac, invited_email_key_version, expires_at) "
+                        + "VALUES (?,?,?,?,?,?)",
+                hash(rawToken), playerAccountId, normalizedEmail, emailFingerprint.fingerprint(normalizedEmail),
+                emailFingerprint.version(), Timestamp.from(expiresAt));
 
         if (invitationsEnabled) {
             notificationPort.sendGuardianInvitation(playerAccountId, normalizedEmail, rawToken, expiresAt);
@@ -100,7 +110,7 @@ public class GuardianConsentService {
         String tokenHash = hash(rawToken.trim());
         var rows = jdbc.query(
                 "SELECT i.player_account_id, i.expires_at, i.accepted_at, i.revoked_at, "
-                        + "i.invited_email, a.email, a.email_verified "
+                        + "i.invited_email_hmac, i.invited_email_key_version, a.email, a.email_verified "
                         + "FROM guardian_invitations i JOIN accounts a ON a.id=? "
                         + "WHERE i.token_hash=? FOR UPDATE",
                 (rs, n) -> new Object[]{
@@ -108,7 +118,8 @@ public class GuardianConsentService {
                         rs.getTimestamp("expires_at").toInstant(),
                         rs.getTimestamp("accepted_at"),
                         rs.getTimestamp("revoked_at"),
-                        rs.getString("invited_email"),
+                        rs.getString("invited_email_hmac"),
+                        rs.getString("invited_email_key_version"),
                         rs.getString("email"),
                         rs.getBoolean("email_verified")
                 }, guardianAccountId, tokenHash);
@@ -120,10 +131,11 @@ public class GuardianConsentService {
         Object[] row = rows.get(0);
         UUID playerAccountId = (UUID) row[0];
         Instant expiresAt = (Instant) row[1];
-        String invitedEmail = (String) row[4];
-        String accountEmail = (String) row[5];
-        boolean emailVerified = (Boolean) row[6];
-        if (!emailVerified || !invitedEmail.equalsIgnoreCase(accountEmail)) {
+        String invitedEmailHmac = (String) row[4];
+        String invitedEmailKeyVersion = (String) row[5];
+        String accountEmail = (String) row[6];
+        boolean emailVerified = (Boolean) row[7];
+        if (!emailVerified || !emailFingerprint.matches(accountEmail, invitedEmailHmac, invitedEmailKeyVersion)) {
             throw new AuthService.AuthFailure(400, "INVALID_OR_EXPIRED_INVITATION",
                     "Cette invitation tuteur est invalide ou expirée.");
         }

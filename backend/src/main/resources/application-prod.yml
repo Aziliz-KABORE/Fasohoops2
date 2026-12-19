@@ -54,6 +54,9 @@ logging:
     console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
 
 app:
+  guardian:
+    email-hmac-key: ${GUARDIAN_EMAIL_HMAC_KEY:}
+    email-hmac-key-version: ${GUARDIAN_EMAIL_HMAC_KEY_VERSION:v1}
   security:
     cookie:
       secure: ${COOKIE_SECURE:true}

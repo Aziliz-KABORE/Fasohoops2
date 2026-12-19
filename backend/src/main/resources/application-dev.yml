@@ -15,6 +15,9 @@ spring:
         format_sql: true
 
 app:
+  guardian:
+    email-hmac-key: ${GUARDIAN_EMAIL_HMAC_KEY:dev-only-guardian-email-hmac-key}
+    email-hmac-key-version: ${GUARDIAN_EMAIL_HMAC_KEY_VERSION:v1}
   security:
     jwt:
       # Secret de développement local uniquement (non utilisable en production).

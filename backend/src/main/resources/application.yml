@@ -64,6 +64,8 @@ app:
     # Invitation delivery is intentionally disabled until an e-mail provider is selected and integrated.
     invitations:
       enabled: ${GUARDIAN_INVITATIONS_ENABLED:false}
+    email-hmac-key: ${GUARDIAN_EMAIL_HMAC_KEY:}
+    email-hmac-key-version: ${GUARDIAN_EMAIL_HMAC_KEY_VERSION:v1}
   security:
     trusted-proxies: ${TRUSTED_PROXIES:127.0.0.1/32,::1/128}
     rate-limit:

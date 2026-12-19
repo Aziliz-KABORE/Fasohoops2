@@ -34,3 +34,12 @@ Le cahier des charges contient des périmètres différents selon les sections. 
 - **Découvrabilité** : possibilité d'apparaître dans l'annuaire/recherche. Elle n'implique pas l'accès aux coordonnées privées.
 - **Consentement parental** : accord traçable et révocable, attaché à un texte/version et un joueur, avec statut et horodatage vérifiés côté serveur.
 - **Mise en relation** : offre, candidature ou conversation entre acteurs autorisés ; ne désigne pas une mutation ou un transfert officiel, explicitement hors périmètre de phase 1.
+
+## Décisions propriétaire — à confirmer
+
+- **Statut PENDING** — un compte peut se connecter, mais ne publie pas et n'accède pas aux profils de mineurs. *(owner decision, to be confirmed)*
+- **Statut REJECTED** — l'accès est refusé. *(owner decision, to be confirmed)*
+- **Adulte** — un adulte n'est visible que s'il active explicitement sa visibilité. *(owner decision, to be confirmed)*
+- **Mineur** — invisible par défaut; visible aux recruteurs validés uniquement avec une catégorie d'âge U15/U18/U20, sans nom de famille, sans photo publique et sans date de naissance. *(owner decision, to be confirmed)*
+- **Pagination** — 20 éléments par défaut, 50 maximum; tris autorisés : `createdAt`, `updatedAt`, `displayName`, `ageCategory`, `city`, `position`, `level`, avec direction `asc` ou `desc`. *(owner decision, to be confirmed)*
+- **Médias** — les métadonnées EXIF sont supprimées avant toute publication. *(owner decision, to be confirmed)*

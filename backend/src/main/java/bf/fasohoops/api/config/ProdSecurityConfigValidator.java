@@ -25,12 +25,15 @@ public class ProdSecurityConfigValidator {
 
     private final String jwtSecret;
     private final boolean secureCookies;
+    private final String guardianEmailHmacKey;
 
     public ProdSecurityConfigValidator(
             @Value("${app.security.jwt.secret:}") String jwtSecret,
-            @Value("${app.security.cookie.secure:false}") boolean secureCookies) {
+            @Value("${app.security.cookie.secure:false}") boolean secureCookies,
+            @Value("${app.guardian.email-hmac-key:}") String guardianEmailHmacKey) {
         this.jwtSecret = jwtSecret;
         this.secureCookies = secureCookies;
+        this.guardianEmailHmacKey = guardianEmailHmacKey;
     }
 
     @PostConstruct
@@ -41,6 +44,9 @@ public class ProdSecurityConfigValidator {
         }
         if (!secureCookies) {
             throw new IllegalStateException("app.security.cookie.secure doit être true en production.");
+        }
+        if (guardianEmailHmacKey == null || guardianEmailHmacKey.isBlank()) {
+            throw new IllegalStateException("GUARDIAN_EMAIL_HMAC_KEY est obligatoire en production.");
         }
     }
 }

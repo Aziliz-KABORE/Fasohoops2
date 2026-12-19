@@ -95,6 +95,14 @@ class GuardianConsentIntegrationTest {
                     "SELECT consent_text_hash FROM guardian_consents WHERE id=?", String.class, consent1.id());
             assertNotNull(textHash);
             assertEquals(64, textHash.length());
+            String invitedEmailHmac = jdbc.queryForObject(
+                    "SELECT invited_email_hmac FROM guardian_invitations WHERE token_hash=?",
+                    String.class, hashForTest(token1));
+            assertNotNull(invitedEmailHmac);
+            assertEquals(64, invitedEmailHmac.length());
+            assertEquals("v1", jdbc.queryForObject(
+                    "SELECT invited_email_key_version FROM guardian_invitations WHERE token_hash=?",
+                    String.class, hashForTest(token1)));
 
             // Replaying same invitation token fails
             final UUID guardian1 = g1Id;
@@ -203,6 +211,15 @@ class GuardianConsentIntegrationTest {
         @Override
         public void sendGuardianInvitation(UUID playerAccountId, String invitedEmail, String rawToken, Instant expiresAt) {
             tokens.put(invitedEmail, rawToken);
+        }
+    }
+
+    private static String hashForTest(String value) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
         }
     }
 
