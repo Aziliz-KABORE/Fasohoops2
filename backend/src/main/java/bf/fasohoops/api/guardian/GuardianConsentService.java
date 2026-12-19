@@ -53,6 +53,10 @@ public class GuardianConsentService {
 
     @Transactional
     public InvitationCreated createInvitation(UUID playerAccountId, String invitedEmail, String clientIp) {
+        if (!invitationsEnabled) {
+            throw new AuthService.AuthFailure(503, "GUARDIAN_INVITATIONS_DISABLED",
+                    "Les invitations de tuteurs sont temporairement indisponibles.");
+        }
         requireRole(playerAccountId, AuthService.UserRole.PLAYER);
         String normalizedEmail = invitedEmail.trim().toLowerCase(Locale.ROOT);
 

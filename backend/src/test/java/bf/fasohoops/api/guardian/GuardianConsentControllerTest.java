@@ -54,6 +54,19 @@ class GuardianConsentControllerTest {
     }
 
     @Test
+    void disabledGuardianInvitationsReturn503ProblemWithoutCallingPersistence() throws Exception {
+        mvc.perform(post("/api/v1/guardian/invitations")
+                        .with(csrf())
+                        .with(jwt().jwt(j -> j.subject(UUID.randomUUID().toString()).claim("role", "PLAYER")))
+                        .contentType("application/json")
+                        .content("{\"invitedEmail\":\"parent@example.test\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentType("application/problem+json"))
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.code").value("GUARDIAN_INVITATIONS_DISABLED"));
+    }
+
+    @Test
     void consentAcceptUsesPostBodyAndPrivacyPreviewOmitsPrivateContactFields() throws Exception {
         UUID guardianId = UUID.randomUUID();
         UUID playerId = UUID.randomUUID();
@@ -76,6 +89,7 @@ class GuardianConsentControllerTest {
                 .andExpect(jsonPath("$.contactVisible").value(true))
                 .andExpect(jsonPath("$.email").doesNotExist())
                 .andExpect(jsonPath("$.phone").doesNotExist())
+                .andExpect(jsonPath("$.nationalIdRef").doesNotExist())
                 .andExpect(jsonPath("$.birthDate").doesNotExist());
     }
 
