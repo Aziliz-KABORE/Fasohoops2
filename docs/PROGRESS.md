@@ -22,7 +22,9 @@ This file is the project source of truth. Statuses are: `✅ verified`, `written
 
 `ExifStripper` : non branché.
 
-Les invitations guardian sont non opérationnelles tant que `guardian.invitations.enabled=false` ; aucun fournisseur e-mail n'est activé.
+Les invitations guardian refusent désormais immédiatement la création avec `503 GUARDIAN_INVITATIONS_DISABLED` quand `guardian.invitations.enabled=false`; aucune ligne n'est écrite. L'envoi e-mail reste à brancher via la PR mail.
+
+`phone` et `national_id_ref` ne font pas partie du MVP : la migration `V6__remove_unused_guardian_sensitive_columns.sql` les supprime sans modifier V4. Pour `invited_email`, proposition non implémentée : stocker une empreinte HMAC de l'adresse normalisée pour la comparaison et conserver l'adresse en clair uniquement jusqu'à l'envoi via l'outbox, puis l'effacer.
 
 - Auth routes exist in `backend/src/main/java/bf/fasohoops/api/auth/AuthController.java`; owner-provided `mvn verify` is ✅ verified (2026-12-05, Temurin/OpenJDK 21.0.13.102, 20 tests, 0 failures).
 - The home route renders the existing home page through Next App Router; product completion remains ⏳ to do.
@@ -86,6 +88,7 @@ Testcontainers 1.21.4 is in `backend/pom.xml`. The Docker 29 compatibility concl
 | 2026-12-18 | verified              | Clôture stabilisation A1 (PR #29)                        | Branche `chore/close-a1-stabilization` → `dev` (commits `f064ff1`, `d82cb27`, `2cf92fb`, `300d7f2`, `4e4ffaa`). `backend/README.md` aligné sur `origin/dev`; `ci.yml` stabilisé pour OWASP (`dependency-check-maven:12.1.0`, cache NVD, `-DossindexAnalyzerEnabled=false`, `-DfailBuildOnCVSS=9`); `backend/mvnw` doté de retries curl sur 429. Run CI `50364886664` : 5/5 checks verts (`Backend CI` 41s, `Frontend CI` 1m43s, `Docker Build & Trivy Scan` 1m40s, `OWASP Dependency Check` 4m36s, `Build & Test` 3s). |
 | 2026-12-18 | verified              | Implémentation Étape 1 (A2 — Identité & Auth)           | PR #30 fusionnée dans `dev` (`dbd202e`). Run CI `50378274701` : 5/5 checks verts (`Backend CI` 49s avec 28 tests Testcontainers + `V3`, `Frontend CI` 2m11s, `OWASP Dependency Check` 28s, `Docker Build & Trivy Scan` 1m49s, `Build & Test` 5s). |
 | 2026-12-18 | in progress           | Étape 2 — Modèle commun, confidentialité & tuteurs      | Branche `feat/step2-privacy-consent` depuis `origin/dev` (`dbd202e`). Migration `V4`, `BoundedPageRequest`, `ExifStripper`, `MinorPrivacyPolicy`, `GuardianConsentService`/`Controller`, `MinorAccessService`/`Controller`, tests IDOR/EXIF/Testcontainers. 24/24 tests unitaires/MockMvc passés localement ; CI PR en attente. |
+| 2026-12-19 | written, not verified | Correctif P2 guardian + suppression PII MVP              | Commit local `985dc4a`. `createInvitation` refuse avant écriture avec `503 GUARDIAN_INVITATIONS_DISABLED`; tests ajoutés : MockMvc `problem+json` + intégration « aucune ligne insérée »; réponse privacy vérifiée sans `phone`/`nationalIdRef`. Exécution des tests : **NON EXÉCUTÉE**. CI : **NON EXÉCUTÉE** (aucun push). |
 
 ## Phase gate
 
