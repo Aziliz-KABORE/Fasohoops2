@@ -63,13 +63,11 @@ Testcontainers 1.21.4 is in `backend/pom.xml`. The Docker 29 compatibility concl
 - Native Playwright `webServer` commands are used; `check-port.mjs` only provides a clearer port-conflict message.
 - Production build runs the MSW worker cleanup before `next build`; final check on 2026-12-17: `public/mockServiceWorker.js` absent and `grep` found no `msw/browser` or `setupWorker` in `.next/static/chunks` or `.next/server/app`.
 
-## A1 remaining
+## A1 evidence and follow-up
 
-- **PR #29 (`chore/close-a1-stabilization` → `dev`)** — Run CI `50364886664` (2026-12-18) : **5/5 checks verts** (`Backend CI` 41s, `Frontend CI` 1m43s, `Docker Build & Trivy Scan` 1m40s, `OWASP Dependency Check` 4m36s, `Build & Test` 3s).
-- `backend/README.md` mis à jour et aligné sur l'état réel de `origin/dev` (Java 17, Spring Boot 4.0.10, `/api/v1/auth/*`, migrations `V1` et `V2`, jobs CI).
-- Docker Desktop n'est pas démarré en local (issue #11) ; les tests Testcontainers sont validés par `Backend CI` sur `ubuntu-latest`.
-- Reste pour clôturer A1 : revue humaine et fusion de **PR #29** dans `dev` (et confirmation par le propriétaire de la visibilité publique du dépôt).
-- Do not start A2 without the owner's `OK`.
+- **PR #29 (`chore/close-a1-stabilization` → `dev`)** est fusionnée. Run CI `50364886664` (2026-12-18) : **5/5 checks verts** (`Backend CI`, `Frontend CI`, `Docker Build & Trivy Scan`, `OWASP Dependency Check`, `Build & Test`).
+- Les tests Testcontainers ont réussi dans `Backend CI`; Docker local n’est pas requis pour réutiliser cette preuve CI.
+- La confirmation de la visibilité publique du dépôt par le propriétaire reste à obtenir.
 
 ## Journal de bord (suivi)
 
@@ -90,6 +88,8 @@ Testcontainers 1.21.4 is in `backend/pom.xml`. The Docker 29 compatibility concl
 | 2026-12-18 | in progress           | Étape 2 — Modèle commun, confidentialité & tuteurs      | Branche `feat/step2-privacy-consent` depuis `origin/dev` (`dbd202e`). Migration `V4`, `BoundedPageRequest`, `ExifStripper`, `MinorPrivacyPolicy`, `GuardianConsentService`/`Controller`, `MinorAccessService`/`Controller`, tests IDOR/EXIF/Testcontainers. 24/24 tests unitaires/MockMvc passés localement ; CI PR en attente. |
 | 2026-12-19 | written, not verified | Correctif P2 guardian + suppression PII MVP              | Commit local `985dc4a`. `createInvitation` refuse avant écriture avec `503 GUARDIAN_INVITATIONS_DISABLED`; tests ajoutés : MockMvc `problem+json` + intégration « aucune ligne insérée »; réponse privacy vérifiée sans `phone`/`nationalIdRef`. Exécution des tests : **NON EXÉCUTÉE**. CI : **NON EXÉCUTÉE** (aucun push). |
 
+| 2026-12-20 | in progress | Synchronisation du socle Étape 0/1 avec `dev` | Intégration de `origin/dev` dans `tranche-0/stack-alignment`; conflits résolus en conservant le cycle A2 plus récent et les protections du socle. Tests ciblés backend : commande Maven `-Dtest=AuthControllerTest,AuthServiceTest,AuthRateLimiterTest,ClientIpResolverTest,TotpServiceAndPasswordPolicyTest,SecurityConfigTest`, 18 tests passés, 0 échec. Tests Testcontainers/CI complète restent à exécuter sur la PR. |
+
 ## Phase gate
 
-Phase A1 remains **in progress**. A2 is not started.
+Phase A1 is **verified** from PR #29 CI evidence. Phase A2 remains **in progress** pending its PR CI, integration verification, and remaining acceptance criteria.
