@@ -4,16 +4,19 @@ import bf.fasohoops.api.common.error.GlobalExceptionHandler;
 import bf.fasohoops.api.config.CorsConfig;
 import bf.fasohoops.api.config.JwtConfig;
 import bf.fasohoops.api.config.SecurityConfig;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -26,12 +29,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.security.jwt.secret=test-only-signing-secret-at-least-32-bytes-long"
 })
 class AuthControllerTest {
+
     @Autowired MockMvc mvc;
+    @Autowired AuthRateLimiter rateLimiter;
+
+    @BeforeEach
+    void resetLimiter() {
+        rateLimiter.reset();
+    }
 
     @Test
     void registrationReturnsOnlyAccessTokenAndSetsHttpOnlyRefreshCookie() throws Exception {
-        var account = new AuthService.Account(UUID.randomUUID(), "joueur@example.test", "Awa Sawadogo",
-                AuthService.UserRole.PLAYER, AuthService.ValidationStatus.PENDING);
         mvc.perform(post("/api/v1/auth/register").with(csrf()).contentType("application/json")
                         .content("""
                                 {"email":"joueur@example.test","password":"strong-password-123","fullName":"Awa Sawadogo","role":"PLAYER","city":"Ouagadougou"}
@@ -65,16 +73,50 @@ class AuthControllerTest {
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, org.hamcrest.Matchers.containsString("Max-Age=0")));
     }
 
+    @Test
+    void loginRateLimitReturns429WithRetryAfterHeader() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType("application/json")
+                            .content("""
+                                    {"email":"joueur@example.test","password":"strong-password-123"}
+                                    """))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType("application/json")
+                        .content("""
+                                {"email":"joueur@example.test","password":"strong-password-123"}
+                                """))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+                .andExpect(jsonPath("$.code").value("RATE_LIMIT_EXCEEDED"));
+    }
+
     @TestConfiguration
     static class StubConfig {
+        @Bean AuthRateLimiter authRateLimiter() {
+            return new AuthRateLimiter(Duration.ofMinutes(1), 5, 10, 30, 5, 10, 10);
+        }
+
+        @Bean ClientIpResolver clientIpResolver() {
+            return new ClientIpResolver(List.of("127.0.0.1/32", "::1/128"));
+        }
+
         @Bean AuthService authService() {
-            return new AuthService(null, null, null, java.time.Duration.ofMinutes(15), java.time.Duration.ofDays(30), "https://api.fasohoops.bf") {
-                @Override public IssuedSession register(RegisterRequest request) {
+            return new AuthService(null, null, null, null, null, null, null,
+                    Duration.ofMinutes(15), Duration.ofDays(30), "https://api.fasohoops.bf") {
+                @Override public IssuedSession register(RegisterRequest request, String clientIp) {
                     return new IssuedSession("access.jwt", "secret-refresh",
                             new Account(UUID.randomUUID(), request.email(), request.fullName(),
-                                    UserRole.valueOf(request.role()), ValidationStatus.PENDING));
+                                    UserRole.valueOf(request.role()), ValidationStatus.PENDING, false, false),
+                            false, false, null);
                 }
-                @Override public IssuedSession refresh(String rawToken) { return null; }
+                @Override public IssuedSession login(LoginRequest request, String clientIp) {
+                    return new IssuedSession("access.jwt", "secret-refresh",
+                            new Account(UUID.randomUUID(), request.email(), "Awa Sawadogo",
+                                    UserRole.PLAYER, ValidationStatus.APPROVED, true, false),
+                            false, false, null);
+                }
+                @Override public IssuedSession refresh(String rawToken, String clientIp) { return null; }
             };
         }
     }

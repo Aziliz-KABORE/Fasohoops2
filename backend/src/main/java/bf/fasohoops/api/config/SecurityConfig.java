@@ -14,14 +14,13 @@ import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 import java.util.Map;
-import java.util.Arrays;
-import java.util.List;
 
 /**
  * Stateless API security baseline with exact public routes and cookie-backed CSRF.
@@ -45,10 +44,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                     CorsConfig corsConfig,
-                                                    ObjectMapper objectMapper,
-                                                    @Value("${app.security.trusted-proxies:}") String trustedProxyProperty) throws Exception {
-        List<String> trustedProxies = Arrays.stream(trustedProxyProperty.split(","))
-                .map(String::trim).filter(value -> !value.isEmpty()).toList();
+                                                    ObjectMapper objectMapper) throws Exception {
         http
                 // Les routes POST restent protégées contre le CSRF, y compris login/register.
                 // Le frontend initialise le cookie via GET /api/v1/auth/csrf.
@@ -57,7 +53,6 @@ public class SecurityConfig {
                         .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
 
                 // Cookie credentials are accepted only from the configured browser origins.
-                .addFilterBefore(new AuthRateLimitFilter(objectMapper, trustedProxies), CsrfFilter.class)
                 .addFilterBefore(new CookieAuthOriginFilter(corsConfig.allowedOrigins(), objectMapper),
                         CsrfFilter.class)
 
@@ -85,10 +80,16 @@ public class SecurityConfig {
                         // auth routes require authenticated access.
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/register",
-                                "/api/v1/auth/login").permitAll()
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/email/verify",
+                                "/api/v1/auth/email/resend",
+                                "/api/v1/auth/password/forgot",
+                                "/api/v1/auth/password/reset",
+                                "/api/v1/auth/mfa/verify").permitAll()
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
+                .addFilterAfter(new MfaEnforcementFilter(objectMapper), BearerTokenAuthenticationFilter.class)
 
                 // Désactiver les mécanismes d'auth par défaut (non adaptés à une API JWT)
                 .formLogin(AbstractHttpConfigurer::disable)

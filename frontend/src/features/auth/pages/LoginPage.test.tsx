@@ -31,4 +31,20 @@ describe('LoginPage', () => {
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
+
+  it('affiche l’étape MFA quand le compte requiert la double authentification', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <AppProviders>
+        <LoginPage />
+      </AppProviders>,
+    );
+
+    await user.type(screen.getByLabelText('Adresse e-mail'), 'admin@febba.bf');
+    await user.type(screen.getByLabelText('Mot de passe'), 'correct-horse-battery');
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+
+    expect(await screen.findByText('Vérification en deux étapes')).toBeInTheDocument();
+    expect(screen.getByLabelText('Code TOTP ou code de secours')).toBeInTheDocument();
+  });
 });
