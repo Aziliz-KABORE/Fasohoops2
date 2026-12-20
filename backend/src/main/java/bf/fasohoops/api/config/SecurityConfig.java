@@ -104,8 +104,15 @@ public class SecurityConfig {
     @Bean
     org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter jwtAuthenticationConverter() {
         var converter = new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(jwt -> java.util.List.of(
-                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + jwt.getClaimAsString("role"))));
+        converter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            var authorities = new java.util.ArrayList<org.springframework.security.core.GrantedAuthority>();
+            String role = jwt.getClaimAsString("role");
+            if (role != null) authorities.add(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role));
+            if ("APPROVED".equals(jwt.getClaimAsString("validationStatus"))) {
+                authorities.add(new org.springframework.security.core.authority.SimpleGrantedAuthority("ACCOUNT_APPROVED"));
+            }
+            return authorities;
+        });
         return converter;
     }
 
