@@ -1,6 +1,7 @@
 'use client';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import dynamic from 'next/dynamic';
 import {
   createContext,
   useCallback,
@@ -14,7 +15,6 @@ import {
 import { API_BASE, AUTH_ENDPOINTS, type AuthUser } from '@/api/contract';
 import { axiosClient } from '@/api/http/axiosClient';
 import { resetHttpInterceptors, setupHttpInterceptors } from '@/api/http/interceptors';
-import MockWorkerRuntime from '@/api/mocks/MockWorkerRuntime';
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -33,6 +33,13 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
     },
   },
+});
+
+const mockWorkerEnabled =
+  process.env.NEXT_PUBLIC_ENABLE_MOCKS === 'true' && process.env.NODE_ENV !== 'production';
+
+const MockWorkerRuntime = dynamic(() => import('@/api/mocks/MockWorkerRuntime'), {
+  ssr: false,
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -116,7 +123,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
 }
 
 function RuntimeSetup({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(!mockWorkerEnabled);
   const [startupFailed, setStartupFailed] = useState(false);
 
   const handleReady = useCallback(() => {
@@ -129,7 +136,9 @@ function RuntimeSetup({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <MockWorkerRuntime onReady={handleReady} onError={handleError} />
+      {mockWorkerEnabled && (
+        <MockWorkerRuntime onReady={handleReady} onError={handleError} />
+      )}
       {startupFailed ? (
         <main role="alert" className="mx-auto min-h-screen max-w-xl p-8">
           Le mode démonstration est indisponible : le service de données mock n’a pas démarré.
