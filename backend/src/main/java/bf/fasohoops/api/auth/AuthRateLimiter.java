@@ -23,7 +23,8 @@ public class AuthRateLimiter {
         REFRESH,
         PASSWORD_RESET,
         EMAIL_VERIFY,
-        MFA_VERIFY
+        MFA_VERIFY,
+        CONSENT_ACCEPT
     }
 
     private record WindowCounter(Instant windowStart, int count) {}
@@ -56,7 +57,8 @@ public class AuthRateLimiter {
                 Action.REFRESH, refreshMax,
                 Action.PASSWORD_RESET, passwordResetMax,
                 Action.EMAIL_VERIFY, emailVerifyMax,
-                Action.MFA_VERIFY, mfaVerifyMax
+                Action.MFA_VERIFY, mfaVerifyMax,
+                Action.CONSENT_ACCEPT, 10
         );
     }
 
