@@ -20,6 +20,8 @@ import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 import java.util.Map;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * Stateless API security baseline with exact public routes and cookie-backed CSRF.
@@ -43,7 +45,10 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                     CorsConfig corsConfig,
-                                                    ObjectMapper objectMapper) throws Exception {
+                                                    ObjectMapper objectMapper,
+                                                    @Value("${app.security.trusted-proxies:}") String trustedProxyProperty) throws Exception {
+        List<String> trustedProxies = Arrays.stream(trustedProxyProperty.split(","))
+                .map(String::trim).filter(value -> !value.isEmpty()).toList();
         http
                 // Les routes POST restent protégées contre le CSRF, y compris login/register.
                 // Le frontend initialise le cookie via GET /api/v1/auth/csrf.
@@ -52,6 +57,7 @@ public class SecurityConfig {
                         .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
 
                 // Cookie credentials are accepted only from the configured browser origins.
+                .addFilterBefore(new AuthRateLimitFilter(objectMapper, trustedProxies), CsrfFilter.class)
                 .addFilterBefore(new CookieAuthOriginFilter(corsConfig.allowedOrigins(), objectMapper),
                         CsrfFilter.class)
 
@@ -97,8 +103,15 @@ public class SecurityConfig {
     @Bean
     org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter jwtAuthenticationConverter() {
         var converter = new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(jwt -> java.util.List.of(
-                new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + jwt.getClaimAsString("role"))));
+        converter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            var authorities = new java.util.ArrayList<org.springframework.security.core.GrantedAuthority>();
+            String role = jwt.getClaimAsString("role");
+            if (role != null) authorities.add(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role));
+            if ("APPROVED".equals(jwt.getClaimAsString("validationStatus"))) {
+                authorities.add(new org.springframework.security.core.authority.SimpleGrantedAuthority("ACCOUNT_APPROVED"));
+            }
+            return authorities;
+        });
         return converter;
     }
 

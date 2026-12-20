@@ -64,6 +64,9 @@ public class AuthService {
         if (!passwords.matches(request.password(), (String) row[2])) throw invalidCredentials();
         Account account = new Account((UUID) row[0], (String) row[1], (String) row[3],
                 UserRole.valueOf((String) row[4]), ValidationStatus.valueOf((String) row[5]));
+        if (account.validationStatus() == ValidationStatus.REJECTED) {
+            throw new AuthFailure(403, "ACCOUNT_REJECTED", "Ce compte n'est pas autorisé à se connecter.");
+        }
         return issue(account, UUID.randomUUID());
     }
 
@@ -85,6 +88,10 @@ public class AuthService {
             return null;
         }
         Account account = account((UUID) row[1]);
+        if (account.validationStatus() == ValidationStatus.REJECTED) {
+            jdbc.update("UPDATE refresh_tokens SET revoked_at=COALESCE(revoked_at,NOW()) WHERE family_id=?", family);
+            return null;
+        }
         IssuedSession next = issue(account, family);
         jdbc.update("UPDATE refresh_tokens SET revoked_at=NOW(), replaced_by=? WHERE token_hash=?", hash(next.refreshToken()), hash);
         return next;
@@ -114,7 +121,8 @@ public class AuthService {
         String access = jwtEncoder.encode(JwtEncoderParameters.from(
                 org.springframework.security.oauth2.jwt.JwsHeader.with(MacAlgorithm.HS256).build(),
                 JwtClaimsSet.builder().issuer(issuer).subject(account.id().toString()).issuedAt(now)
-                        .expiresAt(now.plus(accessTtl)).claim("role", account.role().name()).build())).getTokenValue();
+                        .expiresAt(now.plus(accessTtl)).claim("role", account.role().name())
+                        .claim("validationStatus", account.validationStatus().name()).build())).getTokenValue();
         byte[] bytes = new byte[32]; random.nextBytes(bytes);
         String refresh = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         jdbc.update("INSERT INTO refresh_tokens(token_hash,family_id,account_id,expires_at) VALUES (?,?,?,?)",

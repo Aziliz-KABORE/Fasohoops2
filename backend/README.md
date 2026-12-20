@@ -1,208 +1,61 @@
-# FasoHoops.BF — Backend API
+# Backend FasoHoops.BF
 
-> Plateforme nationale de recrutement de basketteurs au Burkina Faso  
-> Réalisée avec la **Fédération Burkinabè de Basketball (FEBBA)**
+API REST en Java 17, Spring Boot 4.0.10 et PostgreSQL 16. Le code présent est un monolithe modulaire en couches; les domaines joueurs, clubs, recrutement, événements, consentement, statistiques et paiements restent à implémenter. Voir le [plan backend](../PLAN-IMPLEMENTATION-BACKEND.md) et les [exigences API](../docs/backend-requirements.md).
 
----
+## Démarrage local
 
-## Prérequis
-
-| Outil | Version minimale |
-|---|---|
-| JDK | 17 LTS (Temurin recommandé) |
-| Maven | 3.9+ (ou utiliser `./mvnw` inclus) |
-| Docker | 24+ |
-| Docker Compose | v2 |
-| Git | 2.40+ |
-
----
-
-## Démarrage rapide
-
-### 1. Cloner et configurer l'environnement
+Prérequis : Java 17+, Docker avec Compose v2. Depuis `backend/` :
 
 ```bash
-git clone <url-du-depot>
-cd Fasohoops2/backend
-
-# Copier le fichier d'exemple et remplir les valeurs
 cp .env.example .env
-# Éditer .env avec vos valeurs (DB_PASSWORD, etc.)
-```
-
-### 2. Lancer l'environnement local (API + PostgreSQL)
-
-```bash
+# Remplacer au minimum les valeurs CHANGE_ME dans .env.
 docker compose up -d --build
-docker compose logs -f api
+curl -fsS http://localhost:8080/actuator/health
 ```
 
-L'API est disponible sur **http://localhost:8080**
+Compose démarre l’API et PostgreSQL. Les migrations Flyway créent le schéma (`V1` sentinelle, `V2` comptes et refresh tokens). Pour arrêter les services : `docker compose down`; `docker compose down -v` supprime aussi la base locale.
 
-### 3. Vérifier que l'API est saine
+Le profil `dev` est celui de Compose. Le profil `test` utilise PostgreSQL Testcontainers et requiert un daemon Docker. Le profil `prod` exige les secrets et paramètres de base de données décrits dans `.env.example`; le port management par défaut est séparé du port public.
 
-```bash
-curl -s http://localhost:8080/actuator/health
-# Attendu : {"status":"UP"}
+## API réellement disponible
+
+Le préfixe est `/api/v1`. Les endpoints d’authentification présents sont :
+
+| Méthode et chemin | Accès | Comportement |
+|---|---|---|
+| `GET /api/v1/auth/csrf` | Public | Émet le cookie CSRF et renvoie le jeton à recopier dans `X-XSRF-TOKEN`. |
+| `POST /api/v1/auth/register` | Public + CSRF | Crée un compte `PENDING`; le rôle `ADMIN` ne peut pas être choisi. |
+| `POST /api/v1/auth/login` | Public + CSRF | Émet un access token et un refresh token cookie si les identifiants sont valides et le compte n’est pas `REJECTED`. |
+| `POST /api/v1/auth/refresh` | Cookie + CSRF + Origin autorisée | Fait tourner le refresh token; le rejeu révoque sa famille. |
+| `POST /api/v1/auth/logout` | Authentifié + CSRF + Origin autorisée | Révoque la famille du refresh token présenté et expire le cookie. |
+| `GET /api/v1/auth/me` | Authentifié | Renvoie l’identité et le statut de validation. |
+| `GET /actuator/health` | Public | Santé de l’application. |
+| `GET /v3/api-docs` | Selon le profil | Spécification OpenAPI JSON; aucune interface Swagger UI n’est embarquée. |
+
+L’access token est renvoyé dans le corps JSON et doit rester en mémoire côté client. Le refresh token est `HttpOnly`, stocké côté serveur sous SHA-256 et configuré `SameSite=Strict`; le cookie est `Secure` en production. Les mutations exigent CSRF. Les comptes `PENDING` peuvent ouvrir une session pour les parcours de compte, mais leurs opérations métier devront exiger explicitement `ACCOUNT_APPROVED`; le compte `REJECTED` ne peut ni ouvrir ni renouveler une session.
+
+Les endpoints login, register et refresh ont une limite fixe par fenêtre de 15 minutes, par adresse cliente. La limite est actuellement en mémoire dans chaque instance; elle convient au déploiement local mono-instance mais doit être remplacée par un compteur partagé avant le multi-instance. `X-Forwarded-For` est ignoré, sauf si l’adresse de connexion directe figure dans `TRUSTED_PROXY_ADDRESSES`; le proxy de confiance doit alors nettoyer/ajouter correctement cet en-tête. La vérification d’adresse e-mail, récupération/changement de mot de passe, MFA TOTP et le délai progressif après échecs restent à livrer. Ne pas considérer l’authentification comme complète avant ces contrôles et les preuves d’étape A2.
+
+## Structure actuelle
+
+```text
+src/main/java/bf/fasohoops/api/
+├── auth/       contrôleur et service d’authentification, comptes et sessions
+├── common/     erreurs RFC 9457 et pagination commune
+└── config/     sécurité, CSRF, CORS, JWT et OpenAPI
+src/main/resources/
+├── application*.yml
+└── db/migration/  V1 et V2 Flyway
+src/test/java/bf/fasohoops/api/
+└── tests Web MVC et intégration PostgreSQL/Testcontainers
 ```
 
-### 4. Exporter le contrat OpenAPI pour le frontend
+## Vérification
 
 ```bash
-curl -s http://localhost:8080/v3/api-docs -o openapi.json
-```
-
----
-
-## Commandes de développement
-
-```bash
-# Build et tests complets (identique à la CI)
 ./mvnw -B clean verify
-
-# Tests seuls
-./mvnw -B test
-
-# Une classe de test précise
-./mvnw -B test -Dtest=HealthCheckIntegrationTest
-
-# Rapport de couverture JaCoCo (ouvrir target/site/jacoco/index.html)
-./mvnw -B verify
-
-# Build de l'image Docker
-docker build -t fasohoops-api:local .
-
-# Arrêter l'environnement local
-docker compose down
-
-# Arrêter et supprimer les volumes (reset complet de la base)
-docker compose down -v
 ```
 
-> **Note Windows** : utiliser `mvnw.cmd` à la place de `./mvnw`
+`verify` comprend les tests d’intégration PostgreSQL et nécessite Docker. Pour construire l’image locale : `docker build -t fasohoops-api:local .`. Le workflow GitHub Actions exécute Frontend CI, Backend CI, OWASP Dependency Check et Docker/Trivy; le check agrégé échoue si l’un des jobs échoue ou est ignoré.
 
----
-
-## Structure du projet
-
-```
-backend/
-├── src/main/java/bf/fasohoops/api/
-│   ├── FasohoopsApiApplication.java   # Point d'entrée
-│   ├── common/
-│   │   ├── error/                     # RFC 9457 — format d'erreur uniforme
-│   │   └── pagination/                # PageResponse<T>
-│   ├── config/
-│   │   ├── SecurityConfig.java        # Spring Security, CSRF et bearer JWT
-│   │   ├── CorsConfig.java            # CORS liste blanche
-│   │   └── OpenApiConfig.java         # OpenAPI 3.1
-│   ├── auth/                          # Étape 1 : authentification
-│   ├── user/                          # Étape 1 : comptes utilisateurs
-│   ├── profile/                       # Étape 3 : profils et liens
-│   ├── search/                        # Étape 6 : recherche
-│   ├── offer/                         # Étape 7 : offres et candidatures
-│   ├── messaging/                     # Étape 8 : messagerie temps réel
-│   ├── event/                         # Étape 9 : événements
-│   ├── stats/                         # Étape 10 : statistiques
-│   ├── admin/                         # Étape 11 : administration
-│   └── payment/                       # Étape 12 : paiement CinetPay
-├── src/main/resources/
-│   ├── application.yml                # Config commune
-│   ├── application-dev.yml            # Profil développement
-│   ├── application-test.yml           # Profil tests (Testcontainers)
-│   ├── application-prod.yml           # Profil production
-│   └── db/migration/
-│       └── V1__init_schema.sql        # Migration Flyway initiale
-├── src/test/java/bf/fasohoops/api/
-│   ├── AbstractIntegrationTest.java   # Base Testcontainers PostgreSQL
-│   ├── ApplicationContextTest.java    # AC-0-1
-│   ├── FlywayMigrationIntegrationTest.java  # AC-0-3, AC-0-4
-│   └── HealthCheckIntegrationTest.java      # AC-0-2
-├── Dockerfile                         # Multi-étapes, non-root
-├── docker-compose.yml                 # Dev local
-├── .env.example                       # Template variables d'environnement
-└── pom.xml
-```
-
----
-
-## Profils Spring
-
-| Profil | Activation | Usage |
-|---|---|---|
-| `dev` | `SPRING_PROFILES_ACTIVE=dev` | Développement local avec Docker Compose |
-| `test` | `@ActiveProfiles("test")` dans les tests | Tests d'intégration Testcontainers |
-| `prod` | `SPRING_PROFILES_ACTIVE=prod` | Production — toutes les valeurs via env vars |
-
----
-
-## Endpoints exposés
-
-| Endpoint | Accès | Description |
-|---|---|---|
-| `GET /actuator/health` | Public | Santé de l'application |
-| `GET /v3/api-docs` | Dev uniquement | Contrat OpenAPI JSON |
-
----
-
-## Contrat d'API (frontend)
-
-- **Préfixe :** `/api/v1`
-- **Format :** JSON `camelCase`, dates ISO-8601 UTC
-- **Erreurs :** RFC 9457 (`application/problem+json`) avec champ d'extension `code` stable
-- **Pagination :** `{ content, page, size, totalElements, totalPages }`
-- **Auth :** `Authorization: Bearer <token>` + cookie refresh `HttpOnly/Secure`
-- **Frontend config :** `credentials: include` dans toutes les requêtes
-
-Générer les types TypeScript :
-```bash
-npx openapi-typescript http://localhost:8080/v3/api-docs -o src/types/api.d.ts
-```
-
----
-
-## CI/CD (GitHub Actions)
-
-| Job | Déclencheur | Description |
-|---|---|---|
-| Build & Test | Push sur main/develop, PR | `./mvnw clean verify` + rapport JaCoCo |
-| OWASP Dependency Check | Push sur main | Analyse des vulnérabilités des dépendances |
-| Docker Build + Trivy | Push sur main | Scan de l'image Docker |
-
----
-
-## Scan de sécurité (local)
-
-```bash
-# Dépendances
-./mvnw -B org.owasp:dependency-check-maven:check
-
-# Image Docker
-docker build -t fasohoops-api:local .
-trivy image fasohoops-api:local
-```
-
----
-
-## Variables d'environnement requises
-
-Voir [.env.example](.env.example) pour la liste complète.
-
-**Ne jamais commiter de valeurs réelles dans Git.**
-
----
-
-## Stack technique
-
-| Domaine | Choix |
-|---|---|
-| Langage | Java 17 LTS |
-| Framework | Spring Boot 4.0.10 |
-| Sécurité | Spring Security, JWT HS256, Argon2id (BCrypt coût 12 en repli), rotation du refresh token, CSRF |
-| Base de données | PostgreSQL 16, JPA/Hibernate, Flyway |
-| Temps réel | WebSocket + STOMP |
-| Médias | Cloudinary |
-| Paiement | CinetPay |
-| Tests | JUnit 5, Testcontainers, MockMvc, JaCoCo |
-| Déploiement | Docker, GitHub Actions |
-
+En développement, OpenAPI JSON est exposé par défaut. En production il est désactivé par défaut et ne s’active qu’avec `OPENAPI_ENABLED=true`. Les secrets de production sont fournis par variables d’environnement, jamais par des valeurs commitées.

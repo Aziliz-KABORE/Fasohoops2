@@ -82,6 +82,27 @@ class AuthPersistenceIntegrationTest {
     }
 
     @Test
+    void rejectedAccountsCannotLoginOrRefreshAnExistingSession() {
+        String email = "rejected-" + UUID.randomUUID() + "@example.test";
+        AuthService.Account account = null;
+        try {
+            var session = auth.register(new AuthService.RegisterRequest(email, "correct-horse-battery-42",
+                    "Awa Sawadogo", "PLAYER", "Ouagadougou"));
+            account = session.user();
+            jdbc.update("UPDATE accounts SET validation_status='REJECTED' WHERE id=?", account.id());
+
+            var loginFailure = assertThrows(AuthService.AuthFailure.class, () -> auth.login(
+                    new AuthService.LoginRequest(email, "correct-horse-battery-42")));
+            assertEquals(403, loginFailure.status());
+            assertEquals("ACCOUNT_REJECTED", loginFailure.code());
+            assertNull(auth.refresh(session.refreshToken()));
+            assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE account_id=? AND revoked_at IS NOT NULL", Integer.class, account.id()));
+        } finally {
+            if (account != null) jdbc.update("DELETE FROM accounts WHERE id=?", account.id());
+        }
+    }
+
+    @Test
     void browserAuthFlowConnectsCsrfRegistrationRefreshMeAndLogoutOverHttp() {
         String email = "http-auth-" + UUID.randomUUID() + "@example.test";
         String base = "http://localhost:" + port + "/api/v1/auth";

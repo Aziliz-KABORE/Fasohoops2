@@ -61,6 +61,7 @@ sentry:
 # Config applicative personnalisée
 app:
   security:
+    trusted-proxies: ${TRUSTED_PROXY_ADDRESSES:}
     cookie:
       secure: ${COOKIE_SECURE:false}
     jwt:
