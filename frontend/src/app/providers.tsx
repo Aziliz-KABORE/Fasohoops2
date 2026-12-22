@@ -98,6 +98,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+export function useOptionalAuthSession(): AuthContextValue | null {
+  return useContext(AuthContext);
+}
+
 export function useAuthSession(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) {

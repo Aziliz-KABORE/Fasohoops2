@@ -1,15 +1,25 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Briefcase, Building2, ClipboardList, Shield, Trophy } from 'lucide-react';
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Briefcase,
+  Building2,
+  Check,
+  ClipboardList,
+  Shield,
+  Trophy,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { mapToAppError } from '@/api/http/errorMapper';
 import { useAuthSession } from '@/app/providers';
 import { getHomeRouteForRole, ROUTES } from '@/app/routes';
 import { cn } from '@/shared/lib/cn';
+import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { Input } from '@/shared/ui/Input';
@@ -20,31 +30,31 @@ const roleOptions = [
   {
     value: 'PLAYER' as const,
     title: 'Joueur',
-    desc: 'Je veux créer mon profil et être recruté',
+    desc: 'Créer mon CV sportif, shot chart et être repéré',
     icon: Trophy,
   },
   {
     value: 'CLUB' as const,
     title: 'Club',
-    desc: 'Je recrute des joueurs pour mon équipe',
+    desc: 'Recruter des talents et gérer mes effectifs',
     icon: Building2,
   },
   {
     value: 'COACH' as const,
     title: 'Entraîneur',
-    desc: 'Je cherche un poste ou je propose mes services',
+    desc: 'Partager mon profil et encadrer des équipes',
     icon: ClipboardList,
   },
   {
     value: 'AGENT' as const,
     title: 'Agent',
-    desc: 'Je gère un portefeuille de joueurs',
+    desc: 'Accompagner et représenter des joueurs',
     icon: Briefcase,
   },
   {
     value: 'GUARDIAN' as const,
-    title: 'Tuteur',
-    desc: 'Je gère le consentement d’un joueur mineur',
+    title: 'Tuteur légal',
+    desc: 'Gérer les autorisations d’un joueur mineur',
     icon: Shield,
   },
 ];
@@ -53,12 +63,13 @@ export default function RegisterPage() {
   const router = useRouter();
   const { setSession } = useAuthSession();
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [selectedRole, setSelectedRole] = useState<RegisterFormValues['role']>('PLAYER');
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
     register,
-    watch,
     setValue,
+    trigger,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
@@ -66,10 +77,18 @@ export default function RegisterPage() {
     defaultValues: {
       role: 'PLAYER',
       city: 'Ouagadougou',
+      fullName: '',
+      email: '',
+      password: '',
     },
   });
 
-  const selectedRole = watch('role');
+  const handleNextToSecurity = async () => {
+    const valid = await trigger(['fullName', 'email', 'city']);
+    if (valid) {
+      setStep(3);
+    }
+  };
 
   const onSubmit = async (values: RegisterFormValues) => {
     setServerError(null);
@@ -88,37 +107,49 @@ export default function RegisterPage() {
     <div className="mx-auto max-w-2xl px-4 py-10">
       <div className="mb-8 flex items-center justify-center gap-3">
         {[1, 2, 3].map((num) => (
-          <span
-            key={num}
-            className={cn(
-              'flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold',
-              step === num
-                ? 'bg-brand-orange text-white'
-                : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
-            )}
-          >
-            {num}
-          </span>
+          <div key={num} className="flex items-center gap-3">
+            <span
+              className={cn(
+                'flex h-10 w-10 items-center justify-center rounded-full text-sm font-extrabold transition-colors',
+                step === num
+                  ? 'bg-brand-orange text-white shadow-glow'
+                  : step > num
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+              )}
+            >
+              {step > num ? <Check className="h-4 w-4" aria-hidden="true" /> : num}
+            </span>
+            {num < 3 ? (
+              <span
+                className={cn(
+                  'h-1 w-8 rounded-full sm:w-12',
+                  step > num ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-slate-800',
+                )}
+              />
+            ) : null}
+          </div>
         ))}
       </div>
 
-      <div className="mb-6 text-center">
-        <h1 className="font-sans text-2xl font-extrabold text-brand-navy dark:text-white sm:text-3xl">
+      <div className="mb-6 space-y-2 text-center">
+        <Badge tone="gold">Étape {step} / 3</Badge>
+        <h1 className="text-2xl font-extrabold text-brand-navy dark:text-white sm:text-3xl">
           {step === 1
-            ? 'Quel est votre profil ?'
+            ? 'Quel est votre profil basketball ?'
             : step === 2
-              ? 'Vos informations'
-              : 'Sécurité du compte'}
+              ? 'Vos coordonnées sportives'
+              : 'Sécurisez votre compte'}
         </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Étape {step}/3 — Inscription sur FasoHoops.BF
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          Rejoignez l&apos;écosystème officiel du basketball burkinabè.
         </p>
       </div>
 
       {serverError ? (
         <div
           role="alert"
-          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
         >
           {serverError}
         </div>
@@ -126,7 +157,7 @@ export default function RegisterPage() {
 
       <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} noValidate>
         {step === 1 ? (
-          <div className="space-y-6">
+          <div className="animate-fade-up space-y-6">
             <div className="grid gap-3 sm:grid-cols-2">
               {roleOptions.map((item) => {
                 const Icon = item.icon;
@@ -136,20 +167,23 @@ export default function RegisterPage() {
                     key={item.value}
                     type="button"
                     onClick={() => {
+                      setSelectedRole(item.value);
                       setValue('role', item.value);
                     }}
                     className={cn(
-                      'flex flex-col items-start rounded-card border p-5 text-left transition-all',
+                      'flex flex-col items-start rounded-card border p-5 text-left transition-all duration-ui',
                       active
-                        ? 'border-brand-orange bg-orange-50/60 shadow-sm dark:bg-orange-950/20'
-                        : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-surface-cardDark',
+                        ? 'border-brand-orange bg-orange-50/70 shadow-card dark:bg-orange-950/25'
+                        : 'border-slate-200 bg-white hover:border-brand-orange/40 dark:border-slate-800 dark:bg-surface-cardDark',
                     )}
                   >
-                    <Icon className="h-6 w-6 text-brand-orange" aria-hidden="true" />
-                    <span className="mt-3 font-sans text-base font-bold text-brand-navy dark:text-white">
+                    <div className="rounded-xl bg-orange-100/80 p-2.5 text-brand-orange dark:bg-orange-950/60">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <span className="mt-3 text-base font-extrabold text-brand-navy dark:text-white">
                       {item.title}
                     </span>
-                    <span className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                    <span className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                       {item.desc}
                     </span>
                   </button>
@@ -159,16 +193,18 @@ export default function RegisterPage() {
             <div className="flex justify-end">
               <Button
                 type="button"
+                size="lg"
                 onClick={() => {
                   setStep(2);
                 }}
               >
                 Continuer
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
           </div>
         ) : step === 2 ? (
-          <Card className="space-y-4">
+          <Card className="animate-fade-up space-y-4">
             <Input
               label="Nom complet ou nom du club"
               placeholder="Ex. Amadou Ouédraogo"
@@ -196,20 +232,22 @@ export default function RegisterPage() {
                   setStep(1);
                 }}
               >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Retour
               </Button>
               <Button
                 type="button"
                 onClick={() => {
-                  setStep(3);
+                  void handleNextToSecurity();
                 }}
               >
                 Continuer
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
           </Card>
         ) : (
-          <Card className="space-y-4">
+          <Card className="animate-fade-up space-y-4">
             <Input
               label="Mot de passe (10 caractères minimum)"
               type="password"
@@ -218,6 +256,10 @@ export default function RegisterPage() {
               error={errors.password?.message}
               {...register('password')}
             />
+            <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600 dark:bg-[#0D111D] dark:text-slate-300">
+              Conseil sécurité : combinez lettres majuscules, minuscules et chiffres pour protéger
+              votre licence FEBBA.
+            </p>
             <div className="flex justify-between pt-2">
               <Button
                 type="button"
@@ -226,6 +268,7 @@ export default function RegisterPage() {
                   setStep(2);
                 }}
               >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Retour
               </Button>
               <Button type="submit" loading={isSubmitting}>
@@ -238,7 +281,7 @@ export default function RegisterPage() {
 
       <p className="mt-6 text-center text-xs text-slate-600 dark:text-slate-400">
         Déjà inscrit ?{' '}
-        <Link href={ROUTES.login} className="font-semibold text-brand-orange hover:underline">
+        <Link href={ROUTES.login} className="font-bold text-brand-orange hover:underline">
           Se connecter
         </Link>
       </p>

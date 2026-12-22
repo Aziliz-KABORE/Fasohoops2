@@ -1,11 +1,13 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ShieldCheck } from 'lucide-react';
+import { ArrowRight, Briefcase, ShieldCheck, Users } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { RequireValidatedClub } from '@/app/guards/RequireValidatedClub';
 import { useAuthSession } from '@/app/providers';
+import { ROUTES } from '@/app/routes';
 import { fr } from '@/shared/i18n/fr';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
@@ -39,8 +41,8 @@ export default function ClubDashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="font-sans text-2xl font-extrabold text-brand-navy dark:text-white">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-extrabold text-brand-navy dark:text-white sm:text-3xl">
               Espace Représentant Club
             </h1>
             {user?.validationStatus === 'APPROVED' ? (
@@ -56,11 +58,27 @@ export default function ClubDashboardPage() {
             Gestion du recrutement, événements, demandes de licences et effectifs.
           </p>
         </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Link href={ROUTES.clubTeams}>
+            <Button variant="outline" size="sm">
+              <Users className="h-4 w-4" aria-hidden="true" />
+              Gérer les équipes
+            </Button>
+          </Link>
+          <Link href={ROUTES.clubOffers}>
+            <Button variant="secondary" size="sm">
+              <Briefcase className="h-4 w-4" aria-hidden="true" />
+              Pipeline candidats
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </Link>
+        </div>
       </div>
 
       <RequireValidatedClub>
         <Card className="space-y-4">
-          <h2 className="font-sans text-lg font-bold text-brand-navy dark:text-white">
+          <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
             Publier une Offre de Recrutement
           </h2>
           <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="space-y-4" noValidate>
@@ -73,7 +91,7 @@ export default function ClubDashboardPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <select
                 aria-label="Poste recherché"
-                className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-600 dark:bg-surface-cardDark"
+                className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-600 dark:bg-surface-cardDark"
                 {...register('position')}
               >
                 <option value="POINT_GUARD">Meneur</option>
@@ -84,7 +102,7 @@ export default function ClubDashboardPage() {
               </select>
               <select
                 aria-label="Niveau requis"
-                className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-600 dark:bg-surface-cardDark"
+                className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-600 dark:bg-surface-cardDark"
                 {...register('level')}
               >
                 <option value="DEBUTANT">Débutant</option>
@@ -105,7 +123,7 @@ export default function ClubDashboardPage() {
                 id="offer-desc"
                 rows={3}
                 placeholder="Temps de jeu, conditions du club..."
-                className="rounded-lg border border-slate-300 bg-white p-3 text-sm focus:border-brand-orange focus:outline-none dark:border-slate-600 dark:bg-surface-cardDark"
+                className="rounded-xl border border-slate-300 bg-white p-3 text-sm focus:border-brand-orange focus:outline-none dark:border-slate-600 dark:bg-surface-cardDark"
                 {...register('description')}
               />
               {errors.description ? (
@@ -122,9 +140,17 @@ export default function ClubDashboardPage() {
       </RequireValidatedClub>
 
       <Card className="space-y-3">
-        <h2 className="font-sans text-lg font-bold text-brand-navy dark:text-white">
-          Mes Offres Publiées
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
+            Mes Offres Publiées
+          </h2>
+          <Link
+            href={ROUTES.players}
+            className="text-xs font-bold text-brand-orange hover:underline"
+          >
+            Rechercher des joueurs →
+          </Link>
+        </div>
         {publishedTitles.length === 0 ? (
           <p className="text-sm text-slate-500">Aucune offre publiée pour le moment.</p>
         ) : (
@@ -132,7 +158,7 @@ export default function ClubDashboardPage() {
             {publishedTitles.map((title, index) => (
               <li
                 key={`${title}-${String(index)}`}
-                className="rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-700"
+                className="rounded-xl border border-slate-200 px-3 py-2 font-semibold dark:border-slate-700"
               >
                 {title}
               </li>

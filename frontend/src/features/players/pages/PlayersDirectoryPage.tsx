@@ -1,8 +1,11 @@
 'use client';
 
+import { ArrowRight, RotateCcw } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import type { PlayerLevel, PlayerPosition } from '@/api/contract';
 import { mapToAppError } from '@/api/http/errorMapper';
+import { ROUTES } from '@/app/routes';
 import { useDebounce } from '@/shared/hooks/useDebounce';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
@@ -32,6 +35,8 @@ export default function PlayersDirectoryPage() {
     size: 12,
   });
 
+  const hasFilters = Boolean(q || position || level || city);
+
   const resetFilters = () => {
     setQ('');
     setPosition('');
@@ -41,17 +46,34 @@ export default function PlayersDirectoryPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
-      <div className="space-y-2">
-        <Badge tone="orange">
-          {data ? `${String(data.totalElements)} joueurs inscrits` : 'Annuaire officiel'}
-        </Badge>
-        <h1 className="font-sans text-3xl font-extrabold tracking-tight text-brand-navy dark:text-white sm:text-4xl">
-          Explorez les Talents
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Trouvez le profil idéal grâce à nos filtres avancés.
-        </p>
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-2">
+          <Badge tone="orange">
+            {data ? `${String(data.totalElements)} joueurs inscrits` : 'Annuaire officiel'}
+          </Badge>
+          <h1 className="text-3xl font-extrabold tracking-tight text-brand-navy dark:text-white sm:text-4xl">
+            Explorez les Talents
+          </h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Trouvez le profil idéal grâce aux filtres par poste, niveau et bassin régional.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {hasFilters ? (
+            <Button variant="outline" size="sm" onClick={resetFilters}>
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Réinitialiser
+            </Button>
+          ) : null}
+          <Link href={ROUTES.offers}>
+            <Button variant="secondary" size="sm">
+              Voir les offres clubs
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </Link>
+        </div>
       </div>
 
       <PlayerFilters
@@ -101,7 +123,7 @@ export default function PlayersDirectoryPage() {
         />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {data.content.map((player) => (
               <PlayerCard key={player.id} player={player} />
             ))}
