@@ -18,7 +18,7 @@ export default function SubscriptionsPage() {
   const [phone, setPhone] = useState('+226 70 00 00 00');
   const [operator, setOperator] = useState<'ORANGE' | 'MOOV' | 'CARD'>('ORANGE');
 
-  const handleCheckout = (e: React.FormEvent) => {
+  const handleCheckout = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!selectedTier) return;
     const txId = `FH-${String(Date.now()).slice(-6)}`;

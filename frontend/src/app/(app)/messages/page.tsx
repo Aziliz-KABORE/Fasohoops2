@@ -24,7 +24,7 @@ export default function MessagesRoute() {
 
   const activeThread = threads.find((t) => t.id === selectedId) ?? visibleThreads[0] ?? null;
 
-  const handleSendMessage = (e: React.FormEvent) => {
+  const handleSendMessage = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const content = draft.trim();
     if (!content || !activeThread) return;

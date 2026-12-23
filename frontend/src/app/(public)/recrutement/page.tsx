@@ -51,7 +51,7 @@ export default function OffersPage() {
     return true;
   });
 
-  const submitApplication = (e: React.FormEvent) => {
+  const submitApplication = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!selectedOffer) return;
     setAppliedIds((prev) => (prev.includes(selectedOffer.id) ? prev : [...prev, selectedOffer.id]));

@@ -88,7 +88,7 @@ export default function ProfileRoute() {
     videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
   });
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsEditing(false);
     setSavedNotice(true);
@@ -110,7 +110,7 @@ export default function ProfileRoute() {
     }
   };
 
-  const handlePasswordChange = (e: React.FormEvent) => {
+  const handlePasswordChange = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (newPassword.trim().length < 10) return;
     setNewPassword('');

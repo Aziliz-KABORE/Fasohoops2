@@ -96,7 +96,7 @@ export default function LoginPage() {
     }
   };
 
-  const onForgotSubmit = async (e: React.FormEvent) => {
+  const onForgotSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!forgotEmail.trim()) return;
     setForgotLoading(true);
