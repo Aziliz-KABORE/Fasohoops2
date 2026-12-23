@@ -56,18 +56,20 @@ export default defineConfig({
   webServer: [
     {
       command:
-        'node scripts/check-port.mjs 4174 && node scripts/prepare-msw-worker.mjs && npx next dev --webpack --hostname 127.0.0.1 --port 4174',
+        'node scripts/check-port.mjs 4174 && node scripts/prepare-msw-worker.mjs && npx next dev --hostname 127.0.0.1 --port 4174',
       url: 'http://127.0.0.1:4174',
-      reuseExistingServer: false,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
       env: { NEXT_PUBLIC_ENABLE_MOCKS: 'true' },
     },
     ...(realEnabled
       ? [
           {
             command:
-              'node scripts/check-port.mjs 4173 && node scripts/prepare-msw-worker.mjs && npx next dev --webpack --hostname 127.0.0.1 --port 4173',
+              'node scripts/check-port.mjs 4173 && node scripts/prepare-msw-worker.mjs && npx next dev --hostname 127.0.0.1 --port 4173',
             url: 'http://127.0.0.1:4173',
-            reuseExistingServer: false,
+            reuseExistingServer: !process.env.CI,
+            timeout: 120_000,
             env: { NEXT_PUBLIC_ENABLE_MOCKS: 'false' },
           },
         ]
