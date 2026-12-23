@@ -38,7 +38,14 @@ export default function DashboardRoute() {
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="orange">{user ? fr.roles[user.role] : 'Membre'}</Badge>
-              <Badge tone={user?.validationStatus === 'APPROVED' ? 'success' : 'gold'}>
+              <Badge
+                tone={
+                  user?.validationStatus === 'APPROVED' ||
+                  user?.validationStatus === 'NOT_APPLICABLE'
+                    ? 'success'
+                    : 'gold'
+                }
+              >
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 {user ? fr.statuses[user.validationStatus] : fr.statuses.APPROVED}
               </Badge>

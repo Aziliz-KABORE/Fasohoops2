@@ -124,14 +124,33 @@ class SecurityConfigTest {
     void approvalStatusBecomesAnExplicitAuthority() {
         var converter = new SecurityConfig().jwtAuthenticationConverter();
         var pending = Jwt.withTokenValue("pending-token").header("alg", "none")
-                .claim("role", "CLUB").claim("validationStatus", "PENDING").build();
+                .claim("role", "CLUB").claim("validation_status", "PENDING").build();
+        var notApplicable = Jwt.withTokenValue("not-applicable-token").header("alg", "none")
+                .claim("role", "PLAYER").claim("validation_status", "NOT_APPLICABLE").build();
         var approved = Jwt.withTokenValue("approved-token").header("alg", "none")
-                .claim("role", "CLUB").claim("validationStatus", "APPROVED").build();
+                .claim("role", "CLUB").claim("validation_status", "APPROVED").build();
 
         var pendingAuthorities = converter.convert(pending).getAuthorities();
+        var notApplicableAuthorities = converter.convert(notApplicable).getAuthorities();
         var approvedAuthorities = converter.convert(approved).getAuthorities();
 
         assertFalse(pendingAuthorities.stream().anyMatch(authority -> authority.getAuthority().equals("ACCOUNT_APPROVED")));
+        assertFalse(notApplicableAuthorities.stream().anyMatch(authority -> authority.getAuthority().equals("ACCOUNT_APPROVED")));
         assertTrue(approvedAuthorities.stream().anyMatch(authority -> authority.getAuthority().equals("ACCOUNT_APPROVED")));
+    }
+
+    @Test
+    @DisplayName("Only a verified MFA claim grants the moderation authority")
+    void verifiedMfaBecomesAnExplicitAuthority() {
+        var converter = new SecurityConfig().jwtAuthenticationConverter();
+        var unverified = Jwt.withTokenValue("unverified-token").header("alg", "none")
+                .claim("role", "ADMIN").claim("mfa_verified", false).build();
+        var verified = Jwt.withTokenValue("verified-token").header("alg", "none")
+                .claim("role", "ADMIN").claim("mfa_verified", true).build();
+
+        assertFalse(converter.convert(unverified).getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("MFA_AUTHENTICATED")));
+        assertTrue(converter.convert(verified).getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("MFA_AUTHENTICATED")));
     }
 }

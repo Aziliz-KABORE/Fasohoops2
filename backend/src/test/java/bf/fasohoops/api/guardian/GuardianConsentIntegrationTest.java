@@ -50,12 +50,14 @@ class GuardianConsentIntegrationTest {
         String g2Email = "g2-" + UUID.randomUUID() + "@example.test";
         String g3Email = "g3-" + UUID.randomUUID() + "@example.test";
         String agentEmail = "agent-" + UUID.randomUUID() + "@example.test";
+        String clubEmail = "club-" + UUID.randomUUID() + "@example.test";
 
         UUID playerId = null;
         UUID g1Id = null;
         UUID g2Id = null;
         UUID g3Id = null;
         UUID agentId = null;
+        UUID clubId = null;
 
         try {
             playerId = auth.register(new AuthService.RegisterRequest(
@@ -68,12 +70,16 @@ class GuardianConsentIntegrationTest {
                     g3Email, "correct-horse-battery-42", "Tuteur Trois", "GUARDIAN", "Banfora"), "127.0.0.1").user().id();
             agentId = auth.register(new AuthService.RegisterRequest(
                     agentEmail, "correct-horse-battery-42", "Agent Sportif", "AGENT", "Ouagadougou"), "127.0.0.1").user().id();
+            clubId = auth.register(new AuthService.RegisterRequest(
+                    clubEmail, "correct-horse-battery-42", "Club Validé", "CLUB", "Banfora"), "127.0.0.1").user().id();
 
-            jdbc.update("UPDATE accounts SET email_verified=TRUE, email_verified_at=NOW() WHERE id IN (?,?,?,?,?)",
-                    playerId, g1Id, g2Id, g3Id, agentId);
+            jdbc.update("UPDATE accounts SET email_verified=TRUE, email_verified_at=NOW() WHERE id IN (?,?,?,?,?,?)",
+                    playerId, g1Id, g2Id, g3Id, agentId, clubId);
+            jdbc.update("UPDATE accounts SET validation_status='APPROVED' WHERE id=?", clubId);
 
             final UUID pId = playerId;
             final UUID agId = agentId;
+            final UUID clId = clubId;
 
             // 1. Minor profile is private by default (no consent yet)
             var deniedBeforeConsent = assertThrows(AuthService.AuthFailure.class,
@@ -101,19 +107,25 @@ class GuardianConsentIntegrationTest {
             assertThrows(AuthService.AuthFailure.class,
                     () -> consentService.acceptInvitation(guardian1, token1, "v1.0", "PARENT", "127.0.0.1"));
 
-            // 3. Unvalidated agent is still denied even when consent exists
-            var unvalidatedAgentErr = assertThrows(AuthService.AuthFailure.class,
-                    () -> minorAccess.viewProfile(pId, agId, AuthService.UserRole.AGENT, AuthService.ValidationStatus.PENDING, "127.0.0.1"));
-            assertEquals(403, unvalidatedAgentErr.status());
+            // 3. Agents are denied by default even with an active consent; an
+            // unvalidated club is also denied, while a validated club is logged.
+            var validatedAgentErr = assertThrows(AuthService.AuthFailure.class,
+                    () -> minorAccess.viewProfile(pId, agId, AuthService.UserRole.AGENT, AuthService.ValidationStatus.APPROVED, "127.0.0.1"));
+            assertEquals(403, validatedAgentErr.status());
+            var unvalidatedClubErr = assertThrows(AuthService.AuthFailure.class,
+                    () -> minorAccess.viewProfile(pId, clId, AuthService.UserRole.CLUB, AuthService.ValidationStatus.PENDING, "127.0.0.1"));
+            assertEquals(403, unvalidatedClubErr.status());
 
-            // Validated agent is allowed and logged in minor_access_logs
-            var view = minorAccess.viewProfile(pId, agId, AuthService.UserRole.AGENT, AuthService.ValidationStatus.APPROVED, "127.0.0.1");
+            var view = minorAccess.viewProfile(pId, clId, AuthService.UserRole.CLUB, AuthService.ValidationStatus.APPROVED, "127.0.0.1");
             assertTrue(view.isMinor());
             assertTrue(view.discoverable());
             assertTrue(view.contactVisible());
+            assertEquals("Boukary C.", view.displayName());
+            var guardianView = minorAccess.viewProfile(pId, guardian1, AuthService.UserRole.GUARDIAN, AuthService.ValidationStatus.NOT_APPLICABLE, "127.0.0.1");
+            assertEquals("Boukary Compaore", guardianView.displayName());
             Integer logCount = jdbc.queryForObject(
                     "SELECT COUNT(*) FROM minor_access_logs WHERE player_account_id=? AND viewer_account_id=?",
-                    Integer.class, pId, agId);
+                    Integer.class, pId, clId);
             assertEquals(1, logCount);
 
             // 4. Guardian 2 accepted, Guardian 3 blocked (max 2 guardians)
@@ -137,7 +149,7 @@ class GuardianConsentIntegrationTest {
             consentService.revokeConsent(g1Id, pId, "127.0.0.1");
             consentService.revokeConsent(g2Id, pId, "127.0.0.1");
             var deniedAfterRevoke = assertThrows(AuthService.AuthFailure.class,
-                    () -> minorAccess.viewProfile(pId, agId, AuthService.UserRole.AGENT, AuthService.ValidationStatus.APPROVED, "127.0.0.1"));
+                    () -> minorAccess.viewProfile(pId, clId, AuthService.UserRole.CLUB, AuthService.ValidationStatus.APPROVED, "127.0.0.1"));
             assertEquals(403, deniedAfterRevoke.status());
         } finally {
             if (playerId != null) jdbc.update("DELETE FROM accounts WHERE id=?", playerId);
@@ -145,6 +157,7 @@ class GuardianConsentIntegrationTest {
             if (g2Id != null) jdbc.update("DELETE FROM accounts WHERE id=?", g2Id);
             if (g3Id != null) jdbc.update("DELETE FROM accounts WHERE id=?", g3Id);
             if (agentId != null) jdbc.update("DELETE FROM accounts WHERE id=?", agentId);
+            if (clubId != null) jdbc.update("DELETE FROM accounts WHERE id=?", clubId);
         }
     }
 

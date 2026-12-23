@@ -2,7 +2,7 @@
  * @status VERIFIED
  */
 export type UserRole = 'PLAYER' | 'COACH' | 'GUARDIAN' | 'CLUB' | 'AGENT' | 'ADMIN';
-export type AccountValidationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type AccountValidationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'NOT_APPLICABLE';
 
 export interface AuthUser {
   id: string;

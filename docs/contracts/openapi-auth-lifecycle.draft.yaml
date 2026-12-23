@@ -1,0 +1,311 @@
+openapi: 3.1.0
+info:
+  title: FasoHoops.BF — contrat e-mail et MFA
+  version: 0.3.0-draft
+  description: >-
+    Contrat de cycle de vie d'identité réconcilié avec `origin/dev`
+    (`642d6d6`) le 2026-12-23. Les routes réellement exposées sont
+    `/auth/email/verify`, `/auth/email/resend`, `/auth/mfa/enroll`,
+    `/auth/mfa/confirm`, `/auth/mfa/verify` et `/auth/mfa/disable` (il n'y a
+    ni `/auth/email-verification/*` ni `/auth/mfa/status` sur cette base).
+    L'adaptateur d'e-mail actuel journalise sans jeton brut ; le prestataire
+    transactionnel reste à choisir et le contrôle de démarrage SMTP/`APP_BASE_URL`
+    de la décision 17 n'est pas encore implémenté. La décision propriétaire
+    du 2026-12-23 (décision 26, `docs/product-decisions.md`) est implémentée :
+    `validationStatus=NOT_APPLICABLE` pour `PLAYER`, `GUARDIAN` et `ADMIN` ;
+    `PENDING`/`APPROVED`/`REJECTED` pour `CLUB`, `COACH` et `AGENT`. La
+    migration Flyway V8 impose cette correspondance en base.
+servers:
+  - url: /api/v1
+paths:
+  /auth/email/verify:
+    post:
+      operationId: verifyEmail
+      x-status: PLAN
+      x-implementation-status: CODE PRÉSENT sur origin/dev — TTL 24 h, jeton haché à usage unique; Testcontainers à exécuter en CI
+      description: >-
+        Consomme un jeton de vérification d'e-mail à usage unique (TTL 24 h,
+        persisté haché) fourni dans le corps. Le frontend doit lire le jeton
+        depuis le fragment `#token=` du lien, jamais depuis la query. Réponse
+        soumise à CSRF et au rate-limit IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, minLength: 1, maxLength: 256, writeOnly: true }
+      responses:
+        '200':
+          description: Adresse vérifiée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatusMessageResponse' }
+        '400':
+          description: Jeton invalide, expiré ou déjà consommé (`INVALID_OR_EXPIRED_TOKEN`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '429': { description: Limite de requêtes dépassée. }
+  /auth/email/resend:
+    post:
+      operationId: resendEmailVerification
+      x-status: PLAN
+      x-implementation-status: CODE PRÉSENT sur origin/dev — réponse neutre; quota par compte 60 s / 3 par heure à implémenter; Testcontainers à exécuter en CI
+      description: >-
+        Demande un nouvel e-mail de vérification pour une adresse non vérifiée
+        et non rejetée. La réponse 202 est identique pour une adresse
+        inconnue, déjà vérifiée ou rejetée. Les jetons non consommés précédents
+        sont invalidés. La décision 17 prévoit un renvoi possible après 60 s et
+        au maximum 3 fois par heure et par compte : seul le rate-limit IP est
+        présent dans l'implémentation actuelle. Endpoint soumis à CSRF.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202':
+          description: Réponse neutre sans révéler l'existence ou le statut du compte.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatusMessageResponse' }
+        '400':
+          description: E-mail invalide ou requête malformée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '429': { description: Limite de requêtes IP dépassée. }
+  /auth/mfa/enroll:
+    post:
+      operationId: beginTotpEnrollment
+      x-status: PLAN
+      x-implementation-status: CODE PRÉSENT sur origin/dev — secret chiffré AES-GCM au repos; codes de secours retournés dès l'enrôlement; Testcontainers à exécuter en CI
+      security: [{ bearerAuth: [] }]
+      description: >-
+        Démarre l'enrôlement TOTP pour le compte authentifié. Retourne le secret
+        de provisioning Base32, l'URI `otpauth` et 8 codes de secours en clair,
+        affichés une seule fois (persistés hachés côté serveur). Le MFA est
+        obligatoire pour les rôles `ADMIN` et `CLUB` ; les autres rôles
+        authentifiés peuvent aussi l'activer. Ne pas journaliser la réponse.
+      responses:
+        '200':
+          description: Secret de provisioning, URI otpauth et codes de secours.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MfaEnrollmentResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/mfa/confirm:
+    post:
+      operationId: confirmTotpEnrollment
+      x-status: PLAN
+      x-implementation-status: CODE PRÉSENT sur origin/dev — secret à confirmer préalablement; Testcontainers à exécuter en CI
+      security: [{ bearerAuth: [] }]
+      description: >-
+        Valide un code TOTP à 6 chiffres après `POST /auth/mfa/enroll`, active
+        `mfa_enabled` et retourne une session complète avec le claim
+        `mfa_verified=true` (cookie refresh inclus). En cas d'échec, le secret
+        en attente reste à confirmer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: MFA activé ; nouvelle session vérifiée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSession' }
+        '400':
+          description: Enrôlement non démarré (`MFA_NOT_ENROLLED`) ou code TOTP invalide (`INVALID_MFA_CODE`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/mfa/verify:
+    post:
+      operationId: verifyMfaChallenge
+      x-status: PLAN
+      x-implementation-status: CODE PRÉSENT sur origin/dev — challenge TTL 5 min, usage unique; Testcontainers à exécuter en CI
+      description: >-
+        Répond au challenge retourné par `POST /auth/login` lorsqu'un compte
+        avec MFA activée s'authentifie. Fournir soit un code TOTP à 6 chiffres,
+        soit un code de secours (8 à 16 caractères, consommé une seule fois).
+        Retourne une session complète avec `mfa_verified=true` et le cookie
+        refresh. Soumis au rate-limit IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mfaChallengeToken]
+              properties:
+                mfaChallengeToken: { type: string, minLength: 1, maxLength: 256, writeOnly: true }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+                backupCode: { type: string, minLength: 8, maxLength: 16 }
+              oneOf:
+                - required: [code]
+                - required: [backupCode]
+      responses:
+        '200':
+          description: Session complète avec MFA vérifiée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSession' }
+        '400':
+          description: Requête malformée ou ni `code` ni `backupCode` fourni.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '401':
+          description: Challenge expiré/consommé ou code invalide (`INVALID_MFA_CHALLENGE`, `INVALID_MFA_CODE`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '403':
+          description: Compte rejeté (`ACCOUNT_REJECTED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '429': { description: Limite de requêtes dépassée. }
+  /auth/mfa/disable:
+    post:
+      operationId: disableTotp
+      x-status: PLAN
+      x-implementation-status: CODE PRÉSENT sur origin/dev — refuse ADMIN/CLUB; révoque les sessions; Testcontainers à exécuter en CI
+      security: [{ bearerAuth: [] }]
+      description: >-
+        Désactive le MFA du compte authentifié après vérification du mot de
+        passe courant et d'un code TOTP si le MFA était actif. Refusé pour les
+        rôles soumis au MFA obligatoire (`ADMIN`, `CLUB`) avec
+        `403 MFA_REQUIRED_FOR_ROLE`. Les codes de secours sont supprimés et les
+        refresh tokens révoqués.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, code]
+              properties:
+                currentPassword: { type: string, minLength: 1, maxLength: 128, writeOnly: true }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Double authentification désactivée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatusMessageResponse' }
+        '400':
+          description: Mot de passe courant ou code TOTP invalide (`INVALID_CURRENT_PASSWORD`, `INVALID_MFA_CODE`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: MFA obligatoire pour ce rôle (`MFA_REQUIRED_FOR_ROLE`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Unauthorized:
+      description: Authentification requise ou invalide.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+  schemas:
+    ApiError:
+      type: object
+      additionalProperties: false
+      required: [status, code]
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        timestamp: { type: string, format: date-time }
+    StatusMessageResponse:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message: { type: string }
+    MfaEnrollmentResponse:
+      type: object
+      additionalProperties: false
+      required: [secret, otpauthUri, backupCodes]
+      properties:
+        secret: { type: string, description: Secret TOTP Base32, à ne jamais journaliser. }
+        otpauthUri: { type: string, format: uri }
+        backupCodes:
+          type: array
+          minItems: 8
+          maxItems: 8
+          items: { type: string }
+    Account:
+      type: object
+      additionalProperties: false
+      required: [id, email, fullName, role, validationStatus, emailVerified, mfaEnabled]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        fullName: { type: string }
+        role: { type: string, enum: [PLAYER, COACH, GUARDIAN, CLUB, AGENT, ADMIN] }
+        validationStatus:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED, NOT_APPLICABLE]
+          description: >-
+            Décision 26 implémentée : `NOT_APPLICABLE` pour `PLAYER`, `GUARDIAN`
+            et `ADMIN` ; `PENDING`, `APPROVED` ou `REJECTED` pour `CLUB`,
+            `COACH` et `AGENT`. À l'inscription, `CLUB`/`COACH`/`AGENT`
+            démarrent en `PENDING`.
+        emailVerified: { type: boolean }
+        mfaEnabled: { type: boolean }
+    AuthSession:
+      type: object
+      additionalProperties: false
+      required: [user, mfaRequired, mfaEnrollmentRequired]
+      description: >-
+        Réponse de session. Le refresh token est transmis uniquement via le
+        cookie `HttpOnly` `refresh_token` (path `/api/v1/auth`), jamais dans le
+        corps JSON. Le claim `mfa_verified` du JWT d'accès alimente l'autorité
+        `MFA_AUTHENTICATED`. `user` vaut `null` lorsqu'un challenge MFA est
+        requis (`mfaRequired=true`).
+      properties:
+        accessToken:
+          type: [string, 'null']
+          description: JWT d'accès à garder en mémoire uniquement.
+        user:
+          anyOf:
+            - $ref: '#/components/schemas/Account'
+            - type: 'null'
+        mfaRequired: { type: boolean }
+        mfaEnrollmentRequired: { type: boolean }
+        mfaChallengeToken:
+          type: [string, 'null']
+          description: Challenge temporaire (TTL 5 min) à transmettre à `/auth/mfa/verify` lorsque `mfaRequired=true`.

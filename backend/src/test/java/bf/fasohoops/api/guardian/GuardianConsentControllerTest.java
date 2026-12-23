@@ -85,7 +85,10 @@ class GuardianConsentControllerTest {
         mvc.perform(get("/api/v1/players/" + playerId + "/privacy-preview")
                         .with(jwt().jwt(j -> j.subject(guardianId.toString()).claim("role", "AGENT").claim("validation_status", "APPROVED"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ageBand").value("U18"))
+                .andExpect(jsonPath("$.ageBand").doesNotExist())
+                .andExpect(jsonPath("$.ageCategory").doesNotExist())
+                .andExpect(jsonPath("$.displayName").value("Boukary C."))
+                .andExpect(jsonPath("$.fullName").doesNotExist())
                 .andExpect(jsonPath("$.contactVisible").value(true))
                 .andExpect(jsonPath("$.email").doesNotExist())
                 .andExpect(jsonPath("$.phone").doesNotExist())
@@ -141,8 +144,22 @@ class GuardianConsentControllerTest {
             return new MinorAccessService(null, null) {
                 @Override
                 public MinorSafeProfileView viewProfile(UUID playerId, UUID viewerId, AuthService.UserRole viewerRole, AuthService.ValidationStatus viewerStatus, String clientIp) {
-                    return new MinorSafeProfileView(playerId, "Boukary Compaore", "Banfora", "POINT_GUARD", "INTERMEDIAIRE",
-                            "U18", true, true, true);
+                    String displayName;
+                    if (viewerRole == AuthService.UserRole.ADMIN
+                            && (viewerStatus == AuthService.ValidationStatus.NOT_APPLICABLE
+                            || viewerStatus == AuthService.ValidationStatus.APPROVED)) {
+                        displayName = "Boukary Compaore";
+                    } else if (viewerRole == AuthService.UserRole.GUARDIAN
+                            && viewerStatus == AuthService.ValidationStatus.NOT_APPLICABLE) {
+                        displayName = "Boukary Compaore";
+                    } else if (viewerRole == AuthService.UserRole.PLAYER) {
+                        displayName = "Boukary Compaore";
+                    } else {
+                        // Recruteur validé (CLUB/COACH) ou autre : prénom + initiale pour mineur
+                        displayName = "Boukary C.";
+                    }
+                    return new MinorSafeProfileView(playerId, displayName, "Banfora", "POINT_GUARD", "INTERMEDIAIRE",
+                            true, true, true);
                 }
             };
         }

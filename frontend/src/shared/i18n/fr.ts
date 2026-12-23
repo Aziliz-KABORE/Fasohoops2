@@ -38,6 +38,7 @@ export const fr = {
     PENDING: 'En attente de validation FEBBA',
     APPROVED: 'Validé FEBBA',
     REJECTED: 'Refusé',
+    NOT_APPLICABLE: 'Validation FEBBA non requise',
   },
   states: {
     loadingSession: 'Chargement de votre session...',

@@ -86,6 +86,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/password/forgot",
                                 "/api/v1/auth/password/reset",
                                 "/api/v1/auth/mfa/verify").permitAll()
+                        .requestMatchers("/api/v1/admin/**").hasAuthority("MFA_AUTHENTICATED")
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(resource -> resource.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
@@ -108,8 +109,11 @@ public class SecurityConfig {
             var authorities = new java.util.ArrayList<org.springframework.security.core.GrantedAuthority>();
             String role = jwt.getClaimAsString("role");
             if (role != null) authorities.add(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role));
-            if ("APPROVED".equals(jwt.getClaimAsString("validationStatus"))) {
+            if ("APPROVED".equals(jwt.getClaimAsString("validation_status"))) {
                 authorities.add(new org.springframework.security.core.authority.SimpleGrantedAuthority("ACCOUNT_APPROVED"));
+            }
+            if (Boolean.TRUE.equals(jwt.getClaimAsBoolean("mfa_verified"))) {
+                authorities.add(new org.springframework.security.core.authority.SimpleGrantedAuthority("MFA_AUTHENTICATED"));
             }
             return authorities;
         });

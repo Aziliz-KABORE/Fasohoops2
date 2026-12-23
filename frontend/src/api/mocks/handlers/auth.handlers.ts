@@ -73,7 +73,8 @@ export const authHandlers = [
       email: normalizedEmail,
       fullName: body.fullName.trim(),
       role: body.role,
-      validationStatus: 'PENDING',
+      validationStatus:
+        body.role === 'PLAYER' || body.role === 'GUARDIAN' ? 'NOT_APPLICABLE' : 'PENDING',
       emailVerified: false,
       mfaEnabled: false,
     };
