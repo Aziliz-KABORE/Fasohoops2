@@ -47,7 +47,7 @@ export default function LoginPage() {
     }
   };
 
-  const onVerifyMfa = async (e: React.FormEvent) => {
+  const onVerifyMfa = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!mfaChallengeToken) return;
     const trimmed = mfaCode.trim();
