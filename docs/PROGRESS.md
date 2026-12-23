@@ -33,7 +33,7 @@ Les invitations guardian refusent désormais immédiatement la création avec `5
 - Player pages use MSW contracts, but no backend player controller exists; Phase B is ⏳ to do.
 - Fonts are Instrument Serif and Plus Jakarta Sans, as declared in `frontend/package.json`.
 - PR #12 (`tranche-0/stack-alignment`) a été fusionnée dans `dev`. La PR active de clôture de l'Étape 0 / A1 est **PR #29** (`chore/close-a1-stabilization` → `dev`), validée par le run CI `50364886664` (2026-12-18, 5/5 checks verts).
-- Backend target is **Java 17 + Spring Boot 4.0.10** per ADR-004. Frontend target is **Next.js 16 App Router + React 19** per ADR-003; Vite remains only for Vitest.
+- Backend target is **Java 17 + Spring Boot 4.0.11** per ADR-004. Frontend target is **Next.js 16 App Router + React 19** per ADR-003; Vite remains only for Vitest.
 
 ## Owner-provided evidence — 2026-12-05
 
@@ -91,6 +91,7 @@ Testcontainers 1.21.4 is in `backend/pom.xml`. The Docker 29 compatibility concl
 | 2026-12-19 | written, not verified | Correctif P2 guardian + suppression PII MVP              | Commit local `985dc4a`. `createInvitation` refuse avant écriture avec `503 GUARDIAN_INVITATIONS_DISABLED`; tests ajoutés : MockMvc `problem+json` + intégration « aucune ligne insérée »; réponse privacy vérifiée sans `phone`/`nationalIdRef`. Exécution des tests : **NON EXÉCUTÉE**. CI : **NON EXÉCUTÉE** (aucun push). |
 
 | 2026-12-20 | in progress | Synchronisation du socle Étape 0/1 avec `dev` | Intégration de `origin/dev` dans `tranche-0/stack-alignment`; conflits résolus en conservant le cycle A2 plus récent et les protections du socle. Tests ciblés backend : commande Maven `-Dtest=AuthControllerTest,AuthServiceTest,AuthRateLimiterTest,ClientIpResolverTest,TotpServiceAndPasswordPolicyTest,SecurityConfigTest`, 18 tests passés, 0 échec. Tests Testcontainers/CI complète restent à exécuter sur la PR. |
+| 2026-12-23 | in progress | Étape 3 — profil joueur privé, PR #48 | Le run CI `50807404963` sur la tête PR initiale passe Backend CI, Frontend CI et OWASP; Trivy bloque sur Tomcat 11.0.27 / CVE-2026-118028. Correctif préparé : Spring Boot 4.0.11 (Tomcat 11.0.30) et documentation alignée. `cd backend && ./mvnw -B -Dtest=PlayerProfileControllerTest,MinorPrivacyPolicyTest test` : BUILD SUCCESS, 5 tests. `./mvnw -B clean verify` : échec local des tests d’intégration car `/var/run/docker.sock` est inaccessible; compilation complète réussie. Le CI du correctif reste à exécuter; aucune étape n’est déclarée terminée. |
 
 ## Phase gate
 
