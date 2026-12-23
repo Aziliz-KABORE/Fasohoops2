@@ -1,4 +1,4 @@
-import { ShieldCheck } from 'lucide-react';
+import { MapPin, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import type { PlayerLevel, PlayerPosition, PlayerSummary } from '@/api/contract';
 import { ROUTES } from '@/app/routes';
@@ -31,18 +31,18 @@ export function PlayerCard({ player }: { player: PlayerSummary }) {
   const levelInfo = levelMeta[player.level];
 
   return (
-    <Link href={ROUTES.playerDetail(player.id)} className="block focus-visible:outline-none">
-      <Card className="group h-full transition-all duration-ui hover:-translate-y-0.5 hover:border-brand-orange/60 hover:shadow-elevated">
+    <Link href={ROUTES.playerDetail(player.id)} className="group block focus-visible:outline-none">
+      <Card interactive className="h-full">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-orange text-lg font-bold text-white shadow-sm">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-orange to-amber-500 text-lg font-extrabold text-white shadow-sm transition-transform duration-ui group-hover:scale-105">
               {initial}
             </div>
             <div>
-              <h2 className="font-sans text-base font-bold text-brand-navy group-hover:text-brand-orange dark:text-white">
+              <h2 className="text-base font-extrabold text-brand-navy transition-colors group-hover:text-brand-orange dark:text-white">
                 {player.fullName}
               </h2>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                 {positionLabels[player.position]}
               </p>
             </div>
@@ -50,40 +50,43 @@ export function PlayerCard({ player }: { player: PlayerSummary }) {
           <Badge tone={levelInfo.tone}>{levelInfo.label}</Badge>
         </div>
 
-        <p className="mt-4 text-xs text-slate-600 dark:text-slate-300">
-          {[
-            player.clubName ?? 'Agent libre',
-            player.city,
-            formatHeightCm(player.heightCm),
-            player.age ? `${String(player.age)} ans` : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+        <p className="mt-4 flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-orange" aria-hidden="true" />
+          <span className="truncate">
+            {[
+              player.clubName ?? 'Agent libre',
+              player.city,
+              formatHeightCm(player.heightCm),
+              player.age ? `${String(player.age)} ans` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
         </p>
 
         <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-700/60">
-          <div className="flex gap-5">
+          <div className="flex gap-4">
             <div>
-              <span className="block font-sans text-base font-bold text-brand-navy dark:text-white">
+              <span className="block text-base font-extrabold text-brand-navy dark:text-white">
                 {player.pts.toFixed(1)}
               </span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 PTS
               </span>
             </div>
             <div>
-              <span className="block font-sans text-base font-bold text-brand-navy dark:text-white">
+              <span className="block text-base font-extrabold text-brand-navy dark:text-white">
                 {player.reb.toFixed(1)}
               </span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 REB
               </span>
             </div>
             <div>
-              <span className="block font-sans text-base font-bold text-brand-navy dark:text-white">
+              <span className="block text-base font-extrabold text-brand-navy dark:text-white">
                 {player.ast.toFixed(1)}
               </span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 AST
               </span>
             </div>
@@ -91,7 +94,7 @@ export function PlayerCard({ player }: { player: PlayerSummary }) {
 
           <span
             title={getMinorContactLabel(player.contactVisible)}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400"
           >
             <ShieldCheck
               className={`h-4 w-4 ${player.febbaLicensed ? 'text-emerald-500' : 'text-slate-400'}`}

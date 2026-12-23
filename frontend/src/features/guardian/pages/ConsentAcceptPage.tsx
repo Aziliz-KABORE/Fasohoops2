@@ -1,15 +1,15 @@
 'use client';
 
-import { ShieldCheck } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
 import { ROUTES } from '@/app/routes';
 import { fr } from '@/shared/i18n/fr';
+import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { acceptConsentApi } from '../api/consentApi';
 import { clearConsentTokenFromUrl, readConsentTokenFromFragment } from '../lib/consentToken';
-// eslint-disable @typescript-eslint/no-unnecessary-condition
 
 type ConsentState = 'pending' | 'success' | 'error' | 'invalid';
 
@@ -52,21 +52,42 @@ export default function ConsentAcceptPage() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10">
-      <Card className="space-y-4">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-6 w-6 text-emerald-600" aria-hidden="true" />
-          <h1 className="font-serif text-2xl text-brand-navy dark:text-white">
-            {fr.consent.title}
-          </h1>
+    <div className="mx-auto max-w-2xl px-4 py-12">
+      <Card className="animate-fade-up space-y-5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-emerald-100 p-2.5 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+              <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <h1 className="text-2xl font-extrabold text-brand-navy dark:text-white">
+              {fr.consent.title}
+            </h1>
+          </div>
+          <Badge tone={state === 'success' ? 'success' : state === 'pending' ? 'gold' : 'danger'}>
+            Protection mineurs
+          </Badge>
         </div>
-        <p role="status" aria-live="polite" className="text-sm text-slate-600 dark:text-slate-300">
+
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-700 dark:bg-[#0D111D] dark:text-slate-300"
+        >
           {messages[state]}
         </p>
+
         {state === 'pending' ? null : (
-          <Link href={ROUTES.home}>
-            <Button variant="outline">{fr.consent.backHome}</Button>
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <Link href={ROUTES.home}>
+              <Button variant="outline">{fr.consent.backHome}</Button>
+            </Link>
+            <Link href={ROUTES.guardianConsents}>
+              <Button variant="primary">
+                Espace Tuteur
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </Link>
+          </div>
         )}
       </Card>
     </div>

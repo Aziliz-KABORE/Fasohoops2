@@ -63,3 +63,6 @@ desktop.ini
 # ---- Notes IA (jamais dans le dépôt) ----
 # Géré via .git/info/exclude — ne pas dupliquer ici
 
+# Local assistant metadata and generated TypeScript build state
+.codebuddy/
+*.tsbuildinfo

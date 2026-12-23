@@ -9,6 +9,43 @@ import {
 } from '@/api/contract';
 import { mockUsers } from '../db';
 
+const MOCK_SESSION_KEY = 'fasohoops_mock_user_id';
+const isVitest = typeof process !== 'undefined' && Boolean(process.env['VITEST']);
+
+function saveMockBrowserSession(user: AuthUser): void {
+  if (!isVitest && typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.setItem(MOCK_SESSION_KEY, user.id);
+    } catch {
+      // Ignorer si sessionStorage est indisponible.
+    }
+  }
+}
+
+function readMockBrowserSession(): AuthUser | null {
+  if (!isVitest && typeof window !== 'undefined') {
+    try {
+      const id = window.sessionStorage.getItem(MOCK_SESSION_KEY);
+      if (id) {
+        return mockUsers.find((u) => u.id === id) ?? mockUsers[0] ?? null;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function clearMockBrowserSession(): void {
+  if (!isVitest && typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.removeItem(MOCK_SESSION_KEY);
+    } catch {
+      // Ignorer si sessionStorage est indisponible.
+    }
+  }
+}
+
 export const authHandlers = [
   http.get(`${API_BASE}${AUTH_ENDPOINTS.csrf}`, () =>
     HttpResponse.json(
@@ -42,6 +79,8 @@ export const authHandlers = [
     };
 
     const mfaEnrollmentRequired = body.role === 'CLUB';
+    saveMockBrowserSession(created);
+
     return HttpResponse.json(
       {
         accessToken: `mock-jwt-${created.id}`,
@@ -86,6 +125,8 @@ export const authHandlers = [
       });
     }
 
+    saveMockBrowserSession(found);
+
     return HttpResponse.json({
       accessToken: `mock-jwt-${found.id}`,
       user: found,
@@ -126,6 +167,9 @@ export const authHandlers = [
         { status: 401 },
       );
     }
+
+    saveMockBrowserSession(user);
+
     return HttpResponse.json({
       accessToken: `mock-jwt-${user.id}`,
       user,
@@ -157,10 +201,13 @@ export const authHandlers = [
 
   http.post(`${API_BASE}${AUTH_ENDPOINTS.refresh}`, ({ request }) => {
     const cookieHeader = request.headers.get('cookie') ?? '';
-    if (/(?:^|;\s*)refresh_token=[^;]+/.test(cookieHeader)) {
+    const persistedUser = readMockBrowserSession();
+
+    if (/(?:^|;\s*)refresh_token=[^;]+/.test(cookieHeader) || persistedUser) {
+      const user = persistedUser ?? mockUsers[0];
       return HttpResponse.json({
-        accessToken: 'mock-refreshed-jwt-usr-player-1',
-        user: mockUsers[0],
+        accessToken: `mock-refreshed-jwt-${user?.id ?? 'usr-player-1'}`,
+        user,
         mfaRequired: false,
         mfaEnrollmentRequired: false,
         mfaChallengeToken: null,
@@ -178,10 +225,11 @@ export const authHandlers = [
   }),
 
   http.post(`${API_BASE}${AUTH_ENDPOINTS.logout}`, () => {
+    clearMockBrowserSession();
     return new HttpResponse(null, { status: 204 });
   }),
 
   http.get(`${API_BASE}${AUTH_ENDPOINTS.me}`, () => {
-    return HttpResponse.json(mockUsers[0]);
+    return HttpResponse.json(readMockBrowserSession() ?? mockUsers[0]);
   }),
 ];
