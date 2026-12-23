@@ -11,9 +11,11 @@ info:
     démarrage. Les tests Testcontainers restent à exécuter en CI. Les routes
     portant `x-status: BLOCKED` ou `PLANNED` ne doivent pas être développées
     avant résolution des questions de `docs/product-decisions.md`.
-    Aucune projection n'expose `ageCategory` (validation FEBBA en attente) ni
-    de date de naissance : `birthDate` est uniquement un champ d'entrée privé
-    (`writeOnly: true`).
+    Aucune projection n'expose `ageCategory` (confirmation FEBBA en attente ;
+    catégories provisoires `U12`–`U20`/`SENIOR` et date du 1er janvier de la
+    saison, décision 23) ni de date de naissance : `birthDate` est uniquement
+    un champ d'entrée privé (`writeOnly: true`). Les décisions propriétaire du
+    2026-12-23 sont consignées dans `docs/product-decisions.md` (décisions 23–31).
 servers:
   - url: /api/v1
 security:
@@ -30,16 +32,18 @@ paths:
       x-status: BLOCKED
       x-implementation-status: NON EXÉCUTÉ
       x-blocked-by:
-        - validation FEBBA des catégories d'âge et de la règle de saison
-        - revue FEBBA/juridique des règles de visibilité des mineurs
-        - confirmation des rôles qui comptent comme recruteur validé
+        - confirmation FEBBA des catégories d'âge provisoires et de la règle de saison
+        - revue FEBBA/juridique de la matrice des champs visibles des mineurs
+        - confirmation FEBBA des structures/justificatifs des recruteurs CLUB/COACH
       summary: Rechercher des joueurs
       description: >-
         Résumé public minimal pour les adultes ; aucun mineur n'est retourné à un
-        lecteur public ou agent. Les clubs, entraîneurs et la FEBBA ne voient un
-        mineur que si le consentement actif et son périmètre l'autorisent, sous
-        forme de résumé réduit. Un agent ne voit un mineur que via un mandat
-        accepté et ne le découvre jamais par recherche. Une fiche complète
+        lecteur public ou agent. Recruteur validé = `CLUB` ou `COACH` avec
+        `validationStatus=APPROVED` (décision 24). Les clubs, entraîneurs et la
+        FEBBA ne voient un mineur que si le consentement actif et son périmètre
+        l'autorisent, sous forme de résumé réduit. Un `AGENT` `APPROVED` ne voit
+        un mineur que via un mandat accepté par le tuteur et ne le découvre
+        jamais par recherche. Une fiche complète
         d'adulte est réservée au recruteur validé ; pour un mineur, le tuteur doit
         aussi activer « visible pour les recruteurs ». Aucune coordonnée n'est
         renvoyée. Le filtre par catégorie d'âge est différé jusqu'à validation
@@ -180,9 +184,9 @@ paths:
       x-status: BLOCKED
       x-implementation-status: NON EXÉCUTÉ
       x-blocked-by:
-        - validation FEBBA des catégories d'âge et de la règle de saison
-        - revue FEBBA/juridique des règles d'accès aux mineurs
-        - correspondance de rôles validés et permissions détaillées club/coach/FEBBA
+        - confirmation FEBBA des catégories d'âge provisoires et de la règle de saison
+        - revue FEBBA/juridique de la matrice des champs visibles des mineurs
+        - alignement de privacy-preview (fullName -> prénom + initiale pour les recruteurs)
       summary: Lire un profil joueur selon le rôle autorisé
       security:
         - {}
@@ -220,16 +224,16 @@ paths:
       x-status: BLOCKED
       x-implementation-status: NON EXÉCUTÉ
       x-blocked-by:
-        - confirmation FEBBA/PM des plafonds proposés
-        - confirmation des formats vidéo MP4/WebM
+        - implémentation non commencée (Étape 3 ultérieure)
         - intégration Cloudinary et contrôle EXIF/GPS
       summary: Créer une autorisation d'upload signé vers Cloudinary
       description: >-
         Uniquement pour le propriétaire authentifié. Le serveur émet une
-        autorisation courte après contrôle des limites proposées (à confirmer) ;
-        ne jamais accepter une URL Cloudinary client comme preuve de propriété.
-        MIME photo proposé : image/jpeg, image/png, image/webp. MIME vidéo
-        proposé : video/mp4 ou video/webm (à confirmer). Si `visibilityStatus`
+        autorisation courte après contrôle des limites confirmées (photo 5 Mo,
+        vidéo 60 s / 50 Mo, 10 éléments par joueur, décision 31) ; ne jamais
+        accepter une URL Cloudinary client comme preuve de propriété. MIME
+        photo retenus : image/jpeg, image/png, image/webp. MIME vidéo retenus :
+        video/mp4 ou video/webm. Si `visibilityStatus`
         vaut `NOT_VISIBLE`, seul `visibility=PRIVATE` est autorisé. Si
         `REJECTED`, aucun upload n'est autorisé.
       security:
@@ -256,7 +260,7 @@ paths:
       x-status: BLOCKED
       x-implementation-status: NON EXÉCUTÉ
       x-blocked-by:
-        - confirmation FEBBA/PM des formats vidéo et plafonds
+        - implémentation non commencée (Étape 3 ultérieure)
         - intégration Cloudinary et vérification du type réel
         - suppression EXIF/GPS et canal de signalement/modération
       summary: Finaliser un upload après vérification serveur
@@ -264,8 +268,8 @@ paths:
         Le serveur vérifie avec Cloudinary la propriété, le type réel, la taille
         et la durée. L'EXIF/GPS est supprimé avant publication. La modération et
         les signalements passent par ADMIN FEBBA avec MFA, via le canal de
-        modération des profils. Les limites numériques restent à confirmer
-        FEBBA/PM.
+        modération des profils. Les limites confirmées sont photo 5 Mo, vidéo
+        60 s / 50 Mo et 10 éléments par joueur (décision 31).
       security:
         - bearerAuth: []
       parameters:
@@ -295,7 +299,7 @@ paths:
       x-status: BLOCKED
       x-implementation-status: NON EXÉCUTÉ
       x-blocked-by:
-        - confirmation FEBBA/PM des limites proposées et des formats vidéo
+        - implémentation non commencée (Étape 3 ultérieure)
         - intégration Cloudinary et flux d'invalidation de ressource
         - revue du flux de signalement/modération par ADMIN FEBBA MFA
       summary: Supprimer un élément de son portfolio
@@ -468,9 +472,8 @@ paths:
       x-status: PLANNED
       x-implementation-status: NON EXÉCUTÉ — Étape 7
       x-blocked-by:
-        - limites de débit et taille maximale des messages
-        - signalement, blocage et détection des coordonnées dans les messages
-        - livraison de la messagerie sécurisée de l'Étape 7
+        - implémentation de la messagerie interne de l'Étape 7
+        - confirmation FEBBA/juridique de la détection des coordonnées et de la conservation des messages
       summary: Demander une mise en relation contrôlée avec un joueur
       description: >-
         `contactVisible=true` signifie que la politique serveur autorise une
@@ -478,7 +481,8 @@ paths:
         un mineur, la demande est adressée au tuteur et journalisée dans
         `minor_access_logs`. Le champ `contactVisible` est conservé dans cette
         version ; l'alias `contactRequestAllowed` ne pourra être ajouté que dans
-        une version contractuelle ultérieure.
+        une version contractuelle ultérieure. Message limité à 2000 caractères ;
+        détection des coordonnées et blocage à appliquer (décision 28).
       security:
         - bearerAuth: []
       parameters:
@@ -495,14 +499,14 @@ paths:
               additionalProperties: false
               required: [message]
               properties:
-                message: { type: string, description: Longueur maximale à définir à l'Étape 7. }
+                message: { type: string, minLength: 1, maxLength: 2000, description: 2000 caractères maximum (décision 28). }
       responses:
         '202': { description: Demande créée et routée au joueur adulte ou au tuteur du mineur. }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: Joueur absent ou non visible pour l'acteur. }
-        '429': { description: Limite de débit dépassée ; politique à préciser à l'Étape 7. }
+        '429': { description: Limite de débit dépassée (30 messages/heure par utilisateur, décision 28). }
   /guardian/invitations:
     post:
       tags: [Guardians]
@@ -697,14 +701,17 @@ paths:
       x-status: BLOCKED
       x-implementation-status: NON IMPLÉMENTÉ — route absente sur origin/dev
       x-blocked-by:
-        - procédure FEBBA de saisine, notification et arbitrage des désaccords
+        - implémentation backend non commencée (décision 30)
         - modèle de périmètre de visibilité et de verrouillage associé
+        - confirmation FEBBA/juridique des pièces jointes et de leur conservation
       summary: Signaler un désaccord de consentement (non implémenté)
       description: >-
         Emplacement réservé au signalement d'un désaccord par un tuteur lié.
         Aucune route, table ni transition correspondante n'est implémentée sur
-        `origin/dev`. Un désaccord devrait fermer l'accès jusqu'à arbitrage
-        FEBBA, sans endpoint de levée automatique.
+        `origin/dev`. Procédure décidée (décision 30) : saisine par formulaire de
+        litige (motif, pièces jointes possibles, horodatage), décision ADMIN
+        FEBBA avec MFA sous 7 jours ouvrés, écrite, motivée, immuable et
+        journalisée append-only ; l'accès reste fermé jusqu'à la décision.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -727,11 +734,11 @@ paths:
       x-status: BLOCKED
       x-implementation-status: NON IMPLÉMENTÉ — route absente sur origin/dev
       x-blocked-by:
-        - procédure FEBBA de saisine, notification et arbitrage des désaccords
+        - implémentation backend non commencée (décision 30)
       summary: Signaler un désaccord avec un tuteur (non implémenté)
       description: >-
         Emplacement réservé au signalement par le joueur. Non implémenté sur
-        `origin/dev`.
+        `origin/dev`. Procédure d'arbitrage décidée à la décision 30.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -858,7 +865,10 @@ components:
         id: { type: string, format: uuid }
         displayName: { type: string }
         visibilityStatus: { $ref: '#/components/schemas/VisibilityStatus' }
-        accountValidationStatus: { type: string, enum: [PENDING, APPROVED, REJECTED] }
+        accountValidationStatus:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED]
+          description: Valeurs actuelles ; cible NOT_APPLICABLE pour PLAYER (décision 26), migration à implémenter.
         moderationStatus: { $ref: '#/components/schemas/PlayerModerationStatus' }
         visibilityBlockers:
           type: array
@@ -912,7 +922,10 @@ components:
     PlayerRecruiterView:
       type: object
       additionalProperties: false
-      description: Projection future soumise à validation FEBBA ; aucune coordonnée, aucune catégorie d'âge tant qu'elle n'est pas validée.
+      description: >-
+        Projection future du recruteur validé (CLUB/COACH APPROVED, décision 24) ;
+        aucune coordonnée, aucun nom de famille et aucune catégorie d'âge tant
+        qu'elle n'est pas validée FEBBA (décision 25).
       required: [viewType, id, displayName, position, level, contactVisible]
       properties:
         viewType: { const: recruiter }
@@ -958,9 +971,9 @@ components:
         champ d'entrée privé, jamais exposé dans une réponse. La date déclarée
         suffit provisoirement ; l'âge inconnu ou non confirmé reste invisible.
         Une preuve documentaire FEBBA et un indicateur « âge vérifié » pourront
-        être ajoutés sans casser ce contrat. Les catégories et la date de
-        référence doivent être confirmées FEBBA/PM avant toute visibilité ou
-        recherche concernée.
+        être ajoutés sans casser ce contrat. Les catégories provisoires
+        U12–U20/SENIOR et la date du 1er janvier de la saison (décision 23)
+        doivent être confirmées FEBBA avant toute exposition ou recherche.
     ContactVisible:
       type: boolean
       description: >-
@@ -1039,7 +1052,7 @@ components:
       required: [mediaType, contentType, sizeBytes, durationSeconds, visibility]
       properties:
         mediaType: { const: VIDEO }
-        contentType: { type: string, enum: [video/mp4, video/webm], description: Formats vidéo proposés, à confirmer FEBBA/PM. }
+        contentType: { type: string, enum: [video/mp4, video/webm], description: Formats vidéo confirmés (décision 31). }
         sizeBytes: { type: integer, minimum: 1, maximum: 50000000 }
         durationSeconds: { type: integer, minimum: 1, maximum: 60 }
         visibility: { $ref: '#/components/schemas/PortfolioVisibility' }
@@ -1061,7 +1074,7 @@ components:
     VisibilityScope:
       type: string
       enum: [VALIDATED_CLUBS, VALIDATED_COACHES, FEBBA, VALIDATED_RECRUITERS]
-      description: Valeurs et correspondance de rôles à confirmer par la matrice de champs.
+      description: VALIDATED_CLUBS = CLUB APPROVED, VALIDATED_COACHES = COACH APPROVED, VALIDATED_RECRUITERS = CLUB/COACH APPROVED ; un AGENT mandaté n'est jamais recruteur validé ni retourné en recherche.
     GuardianInvitationRequest:
       type: object
       additionalProperties: false
@@ -1104,6 +1117,10 @@ components:
     MinorSafeProfileView:
       type: object
       additionalProperties: false
+      description: >-
+        Projection actuelle de privacy-preview. Écart connu avec la décision 25 :
+        fullName est renvoyé à tout acteur autorisé et devra être remplacé par
+        prénom + initiale pour les recruteurs avant ouverture des accès mineurs.
       required: [playerId, fullName, city, position, level, isMinor, discoverable, contactVisible]
       properties:
         playerId: { type: string, format: uuid }

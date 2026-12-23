@@ -10,7 +10,10 @@ info:
     ni `/auth/email-verification/*` ni `/auth/mfa/status` sur cette base).
     L'adaptateur d'e-mail actuel journalise sans jeton brut ; le prestataire
     transactionnel reste à choisir et le contrôle de démarrage SMTP/`APP_BASE_URL`
-    de la décision 17 n'est pas encore implémenté.
+    de la décision 17 n'est pas encore implémenté. Les décisions propriétaire
+    du 2026-12-23 prévoient `validationStatus=NOT_APPLICABLE` pour `PLAYER`,
+    `GUARDIAN` et `ADMIN` (décision 26, `docs/product-decisions.md`) ; cette
+    évolution n'est pas encore implémentée dans l'enum, la base ou ce contrat.
 servers:
   - url: /api/v1
 paths:
@@ -272,7 +275,10 @@ components:
         email: { type: string, format: email }
         fullName: { type: string }
         role: { type: string, enum: [PLAYER, COACH, GUARDIAN, CLUB, AGENT, ADMIN] }
-        validationStatus: { type: string, enum: [PENDING, APPROVED, REJECTED] }
+        validationStatus:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED]
+          description: Valeurs actuelles ; cible NOT_APPLICABLE pour PLAYER/GUARDIAN/ADMIN (décision 26), migration V8 à implémenter.
         emailVerified: { type: boolean }
         mfaEnabled: { type: boolean }
     AuthSession:
