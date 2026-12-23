@@ -12,9 +12,11 @@ WRAPPER_URL="https://repo.maven.apache.org/maven2/org/apache/maven/wrapper/maven
 # TÃƒÂ©lÃƒÂ©charger le JAR s'il est absent
 if [ ! -f "$WRAPPER_JAR" ]; then
   if command -v curl > /dev/null 2>&1; then
-    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o "$WRAPPER_JAR" "$WRAPPER_URL"
+    # Maven Central can rate-limit fresh runners. Let curl use exponential
+    # backoff and honor Retry-After, with enough time for the limit to clear.
+    curl -fsSL --retry 8 --retry-max-time 300 --retry-all-errors -o "$WRAPPER_JAR" "$WRAPPER_URL"
   elif command -v wget > /dev/null 2>&1; then
-    wget -q -O "$WRAPPER_JAR" "$WRAPPER_URL"
+    wget --tries=8 --waitretry=2 -q -O "$WRAPPER_JAR" "$WRAPPER_URL"
   else
     echo "Erreur : curl ou wget est requis pour tÃƒÂ©lÃƒÂ©charger le Maven Wrapper." >&2
     exit 1
