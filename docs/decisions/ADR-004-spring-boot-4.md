@@ -11,11 +11,11 @@ Le scan Trivy du 2026-12-17 sur l'image produite par la PR12 a trouvé des vuln�
 
 ## Décision
 
-Migrer le backend vers **Spring Boot 4.0.10**, en gardant la cible Java 17, utiliser springdoc 3.3.0 et le starter Sentry spécifique à Boot 4. Mettre à jour les starters modulaires Boot 4, les tests associés, et actualiser les paquets Alpine de l'image runtime lors de sa construction. Après détection des CVE dans Swagger UI 5.36.0/DOMPurify, retirer l'interface web Swagger UI et garder uniquement le starter API pour préserver `/v3/api-docs`, utilisé par la génération des types frontend.
+Migrer le backend vers **Spring Boot 4.0.11**, en gardant la cible Java 17, utiliser springdoc 3.3.0 et le starter Sentry spécifique à Boot 4. Mettre à jour les starters modulaires Boot 4, les tests associés, et actualiser les paquets Alpine de l'image runtime lors de sa construction. Après détection des CVE dans Swagger UI 5.36.0/DOMPurify, retirer l'interface web Swagger UI et garder uniquement le starter API pour préserver `/v3/api-docs`, utilisé par la génération des types frontend. La mise à jour 4.0.11 apporte Tomcat 11.0.30 et corrige la CVE-2026-118028 détectée sur 4.0.10.
 
 ## Conséquences
 
-- Les dépendances Spring Framework, Tomcat, Jackson et PostgreSQL sont désormais gérées par le BOM Boot 4.0.10.
+- Les dépendances Spring Framework, Tomcat, Jackson et PostgreSQL sont désormais gérées par le BOM Boot 4.0.11; Tomcat est géré en 11.0.30.
 - Le code utilise les nouveaux packages Boot Security et Spring Security 7; les routes protégées utilisent `PathPatternRequestMatcher` avec la méthode HTTP POST.
 - Les tests utilisent les starters Boot 4 dédiés à MVC, sécurité, Jackson 2 de compatibilité et `TestRestTemplate`.
 - Jackson 2 est gardé temporairement pour maintenir la compatibilité des DTO/API existants; une migration Jackson 3 est un travail séparé.

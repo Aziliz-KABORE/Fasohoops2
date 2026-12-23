@@ -3,7 +3,7 @@
 **Périmètre :** backend Spring Boot et ses intégrations frontend nécessaires aux verticales fonctionnelles.
 **Références :** [Cahier des charges](docs/Cahier%20des%20charges%20%E2%80%94%20FasoHoops.BF.md), [exigences backend](docs/backend-requirements.md), [roadmap](docs/implementation-roadmap.md), [progression](docs/PROGRESS.md).
 
-Ce plan décrit le travail à venir ; il ne marque aucune étape comme terminée. L’architecture cible reste un monolithe modulaire en couches (API REST, services, accès aux données), avec Java 17, Spring Boot 4.0.10, PostgreSQL et Flyway. Le cahier des charges d’origine indiquait Spring Boot 3 ; le passage à Boot 4 est un écart technique explicitement décidé dans ADR-004.
+Ce plan décrit le travail à venir ; il ne marque aucune étape comme terminée. L’architecture cible reste un monolithe modulaire en couches (API REST, services, accès aux données), avec Java 17, Spring Boot 4.0.11, PostgreSQL et Flyway. Le cahier des charges d’origine indiquait Spring Boot 3 ; le passage à Boot 4 est un écart technique explicitement décidé dans ADR-004.
 
 ## Règles communes de livraison
 
