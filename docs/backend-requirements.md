@@ -29,7 +29,7 @@ Ce document définit le contrat commun entre le frontend React et le backend Spr
 
 ## 5. Endpoints attendus et niveau d'implémentation
 
-La verticale Auth est présente dans le backend. Le parcours CSRF → register → login → me → refresh → logout et la persistance des comptes/tokens ont été exercés sur PostgreSQL local temporaire; rotation/rejeu, refus des identifiants et hachage Argon2id/compatibilité BCrypt sont testés. Le frontend réel utilise encore ses mocks et n'est pas encore validé contre ce backend. La CI complète et les scénarios d'abus/rate limiting restent à ajouter avant de déclarer le jalon d'identité achevé. Les domaines joueurs à admin ci-dessous restent planifiés (`PLAN`).
+La verticale Auth est présente dans le backend. Le parcours CSRF → register → login → me → refresh → logout et la persistance des comptes/tokens ont été exercés sur PostgreSQL local temporaire; rotation/rejeu, refus des identifiants et hachage Argon2id/compatibilité BCrypt sont testés. Le frontend réel utilise encore ses mocks et n'est pas encore validé contre ce backend. La CI complète et les scénarios d'abus/rate limiting restent à ajouter avant de déclarer le jalon d'identité achevé. Pour les joueurs, seul le profil privé du joueur connecté (`GET/PUT /api/v1/players/me`) est en cours d'implémentation; l'annuaire, les fiches publiques et les vues recruteur restent planifiés (`PLAN`).
 
 | Domaine | Méthode & Chemin | Rôles | Remarques |
 |---|---|---|---|
@@ -41,7 +41,7 @@ La verticale Auth est présente dans le backend. Le parcours CSRF → register �
 | Auth | `GET /api/v1/auth/me` | Authentifié | Profil utilisateur courant (`id`, `email`, `role`, `validationStatus`) |
 | Joueurs | `GET /api/v1/players` | Public | Filtres `position`, `level`, `city`, `q`, `page`, `size` -> `PageResponse` |
 | Joueurs | `GET /api/v1/players/{id}` | Public / Auth | Inclut `contactVisible`, masque coordonnées mineurs si `false` |
-| Joueurs | `GET/PUT /api/v1/players/me` | `PLAYER` | Profil éditable du joueur connecté |
+| Joueurs | `GET/PUT /api/v1/players/me` | `PLAYER` | Profil privé éditable du joueur connecté; implémentation en cours, non encore validée par CI |
 | Clubs | `GET/POST /api/v1/clubs`, `GET/PUT/DELETE /api/v1/clubs/{id}` | `CLUB` / Public | Fiche club + statut FEBBA |
 | Équipes | `GET/POST /api/v1/clubs/{id}/teams` | `CLUB` / Public | Équipes par catégorie/saison |
 | Roster | `POST/PUT/DELETE /api/v1/teams/{teamId}/roster/{playerId?}` | `CLUB` | Ajout, bascule `STARTER`/`SUBSTITUTE`, retrait |

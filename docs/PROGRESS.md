@@ -8,7 +8,7 @@ This file is the project source of truth. Statuses are: `✅ verified`, `written
 | ---------------- | ---------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | A1 Stabilization | Docs, Git governance, CODEOWNERS, CI audit, mock E2E, backend verification                                 | ✅ verified | PR #29 fusionnée dans `dev` (`c2e8ef9`, 2026-12-18). Runs CI `50364886664` et `50366172949` : 5/5 checks verts (`Backend CI`, `Frontend CI`, `Docker Build & Trivy Scan`, `OWASP Dependency Check`, `Build & Test`). |
 | A2 Auth security | Rate limits, trusted-proxy IP handling, progressive delay, production JWT validation, register MSW handler | ✅ verified | PR #30 fusionnée dans `dev` (`dbd202e`, 2026-12-18). Run CI `50378274701` : 5/5 checks verts (`Backend CI` 49s, `Frontend CI` 2m11s, `OWASP Dependency Check` 28s, `Docker Build & Trivy Scan` 1m49s, `Build & Test` 5s). |
-| B Players        | Paginated API, detail, `/me`, privacy rules, real frontend integration                                     | ⏳ to do    | No backend player controller.                                                                                                                                                                                                                                      |
+| B Players        | Paginated API, detail, `/me`, privacy rules, real frontend integration                                     | in progress | `GET/PUT /api/v1/players/me` privé écrit (sous-jalon initial). MockMvc ciblé : 3/3 tests passent le 2026-12-21. Test PostgreSQL/Testcontainers, couverture complète, annuaire/fiches et intégration frontend restent à faire.                                                                                                                                                                                                                                      |
 | C Clubs          | Clubs, rosters, offers, applications, admin validations                                                    | ⏳ to do    | Current club page is a prototype.                                                                                                                                                                                                                                  |
 | D Guardian       | Modèle commun, confidentialité mineurs, consentement tuteurs, `minor_access_logs`, EXIF                    | in progress | Branche `feat/step2-privacy-consent` (Étape 2) : migration `V4`, `BoundedPageRequest`, `ExifStripper`, `MinorPrivacyPolicy`, `GuardianConsentService`, `MinorAccessService`. 24/24 tests unitaires/MockMvc backend passés localement ; Testcontainers en attente de CI PR. |
 | E Events         | Events and notifications                                                                                   | ⏳ to do    | No implementation.                                                                                                                                                                                                                                                 |
@@ -19,6 +19,8 @@ This file is the project source of truth. Statuses are: `✅ verified`, `written
 ## Current truth
 
 Étape 2 : implémentée, revue en cours, non validée.
+
+Étape 3 / B Players : sous-jalon du profil privé joueur en cours. `GET/PUT /api/v1/players/me` est protégé au rôle `PLAYER`; il n'expose pas l'annuaire public ni les fiches de tiers. Le test MockMvc ciblé passe (3/3, commande `./mvnw -Dmaven.repo.local=/tmp/fasohoops-m2 -B -Dtest=PlayerProfileControllerTest test`, 2026-12-21). Le test d'intégration PostgreSQL/Testcontainers et la validation CI restent en attente; ne pas considérer l'étape terminée.
 
 `ExifStripper` : non branché.
 
@@ -31,7 +33,7 @@ Les invitations guardian refusent désormais immédiatement la création avec `5
 - Player pages use MSW contracts, but no backend player controller exists; Phase B is ⏳ to do.
 - Fonts are Instrument Serif and Plus Jakarta Sans, as declared in `frontend/package.json`.
 - PR #12 (`tranche-0/stack-alignment`) a été fusionnée dans `dev`. La PR active de clôture de l'Étape 0 / A1 est **PR #29** (`chore/close-a1-stabilization` → `dev`), validée par le run CI `50364886664` (2026-12-18, 5/5 checks verts).
-- Backend target is **Java 17 + Spring Boot 4.0.10** per ADR-004. Frontend target is **Next.js 16 App Router + React 19** per ADR-003; Vite remains only for Vitest.
+- Backend target is **Java 17 + Spring Boot 4.0.11** per ADR-004. Frontend target is **Next.js 16 App Router + React 19** per ADR-003; Vite remains only for Vitest.
 
 ## Owner-provided evidence — 2026-12-05
 
@@ -89,6 +91,7 @@ Testcontainers 1.21.4 is in `backend/pom.xml`. The Docker 29 compatibility concl
 | 2026-12-19 | written, not verified | Correctif P2 guardian + suppression PII MVP              | Commit local `985dc4a`. `createInvitation` refuse avant écriture avec `503 GUARDIAN_INVITATIONS_DISABLED`; tests ajoutés : MockMvc `problem+json` + intégration « aucune ligne insérée »; réponse privacy vérifiée sans `phone`/`nationalIdRef`. Exécution des tests : **NON EXÉCUTÉE**. CI : **NON EXÉCUTÉE** (aucun push). |
 
 | 2026-12-20 | in progress | Synchronisation du socle Étape 0/1 avec `dev` | Intégration de `origin/dev` dans `tranche-0/stack-alignment`; conflits résolus en conservant le cycle A2 plus récent et les protections du socle. Tests ciblés backend : commande Maven `-Dtest=AuthControllerTest,AuthServiceTest,AuthRateLimiterTest,ClientIpResolverTest,TotpServiceAndPasswordPolicyTest,SecurityConfigTest`, 18 tests passés, 0 échec. Tests Testcontainers/CI complète restent à exécuter sur la PR. |
+| 2026-12-23 | in progress | Étape 3 — profil joueur privé, PR #48 | Le run CI `50807404963` sur la tête PR initiale passe Backend CI, Frontend CI et OWASP; Trivy bloque sur Tomcat 11.0.27 / CVE-2026-118028. Correctif préparé : Spring Boot 4.0.11 (Tomcat 11.0.30) et documentation alignée. `cd backend && ./mvnw -B -Dtest=PlayerProfileControllerTest,MinorPrivacyPolicyTest test` : BUILD SUCCESS, 5 tests. `./mvnw -B clean verify` : échec local des tests d’intégration car `/var/run/docker.sock` est inaccessible; compilation complète réussie. Le CI du correctif reste à exécuter; aucune étape n’est déclarée terminée. |
 
 ## Phase gate
 

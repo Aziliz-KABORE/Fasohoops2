@@ -1,6 +1,6 @@
 # Backend FasoHoops.BF
 
-API REST en Java 17, Spring Boot 4.0.10 et PostgreSQL 16. Le code présent est un monolithe modulaire en couches; les domaines joueurs, clubs, recrutement, événements, consentement, statistiques et paiements restent à implémenter. Voir le [plan backend](../PLAN-IMPLEMENTATION-BACKEND.md) et les [exigences API](../docs/backend-requirements.md).
+API REST en Java 17, Spring Boot 4.0.11 et PostgreSQL 16. Le code présent est un monolithe modulaire en couches; les domaines joueurs, clubs, recrutement, événements, consentement, statistiques et paiements restent à implémenter. Voir le [plan backend](../PLAN-IMPLEMENTATION-BACKEND.md) et les [exigences API](../docs/backend-requirements.md).
 
 ## Démarrage local
 
