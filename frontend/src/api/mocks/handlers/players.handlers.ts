@@ -1,8 +1,65 @@
 import { http, HttpResponse } from 'msw';
-import { API_BASE, PLAYER_ENDPOINTS } from '@/api/contract';
+import {
+  API_BASE,
+  PLAYER_ENDPOINTS,
+  type PlayerOwnerProfile,
+  type PlayerOwnerUpdate,
+} from '@/api/contract';
 import { mockPlayers } from '../db';
 
+// Profil de démonstration : MSW ne porte aucune décision d'autorisation.
+// Les endpoints publics de recherche et de détail restent des données de vitrine.
+const mockOwnerProfile: PlayerOwnerProfile = {
+  viewType: 'owner',
+  id: 'usr-player-1',
+  displayName: 'Amadou Ouédraogo',
+  visibilityStatus: 'NOT_VISIBLE',
+  accountValidationStatus: 'APPROVED',
+  moderationStatus: 'PUBLISHED',
+  visibilityBlockers: ['VISIBILITY_ELIGIBILITY_NOT_ESTABLISHED'],
+  emailVerified: true,
+  rejectionReason: null,
+  reviewRequestAllowed: false,
+  contactVisible: false,
+  visibilityRequested: false,
+  position: 'POINT_GUARD',
+  level: 'AVANCE',
+  heightCm: 183,
+  city: 'Ouagadougou',
+  bio: '',
+  goals: [],
+};
+
 export const playersHandlers = [
+  http.get(`${API_BASE}${PLAYER_ENDPOINTS.me}`, () => HttpResponse.json(mockOwnerProfile)),
+  http.put(`${API_BASE}${PLAYER_ENDPOINTS.me}`, async ({ request }) => {
+    const body = (await request.json()) as Partial<PlayerOwnerUpdate>;
+    return HttpResponse.json({
+      ...mockOwnerProfile,
+      position: body.position ?? null,
+      level: body.level ?? null,
+      heightCm: body.heightCm ?? null,
+      city: body.city ?? null,
+      bio: body.bio ?? null,
+      visibilityRequested: Boolean(body.visibilityRequested),
+      goals: body.goals ?? [],
+      // birthDate reste en écriture seule : jamais renvoyé dans la réponse.
+    } satisfies PlayerOwnerProfile);
+  }),
+  http.post(`${API_BASE}${PLAYER_ENDPOINTS.meReviewRequests}`, async ({ request }) => {
+    const body = (await request.json()) as { reason?: string };
+    if (!body.reason || body.reason.trim().length === 0) {
+      return HttpResponse.json(
+        {
+          status: 400,
+          code: 'VALIDATION_FAILED',
+          detail: 'Le motif de la demande est obligatoire.',
+        },
+        { status: 400 },
+      );
+    }
+    return HttpResponse.json({ moderationStatus: 'APPEAL_REQUESTED' });
+  }),
   http.get(`${API_BASE}${PLAYER_ENDPOINTS.list}`, ({ request }) => {
     const url = new URL(request.url);
     const q = url.searchParams.get('q')?.trim().toLowerCase() ?? '';

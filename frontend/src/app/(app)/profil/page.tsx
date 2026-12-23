@@ -1,700 +1,652 @@
 'use client';
 
-import {
-  Activity,
-  Award,
-  Check,
-  CheckCircle2,
-  Edit3,
-  ExternalLink,
-  Flame,
-  Lock,
-  MapPin,
-  Ruler,
-  Save,
-  Share2,
-  ShieldCheck,
-  Sparkles,
-  Trophy,
-  Video,
-} from 'lucide-react';
+import { CheckCircle2, Info, Lock, MapPin, Ruler, Save, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import type {
+  PlayerLevel,
+  PlayerModerationStatus,
+  PlayerOwnerUpdate,
+  PlayerPosition,
+  PlayerVisibilityBlocker,
+} from '@/api/contract';
+import { mapToAppError } from '@/api/http/errorMapper';
 import { useAuthSession } from '@/app/providers';
 import { ROUTES } from '@/app/routes';
-import { ShotChartSvg } from '@/shared/components/ShotChartSvg';
+import { resendEmailVerificationApi } from '@/features/auth/api/authApi';
+import {
+  useMyPlayerProfile,
+  useRequestMyPlayerProfileReview,
+  useUpdateMyPlayerProfile,
+} from '@/features/players/hooks/useMyPlayerProfile';
 import { fr } from '@/shared/i18n/fr';
-import { cn } from '@/shared/lib/cn';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { Input } from '@/shared/ui/Input';
 
-type ProfileTab = 'overview' | 'performance' | 'career' | 'security';
+const POSITIONS: PlayerPosition[] = [
+  'POINT_GUARD',
+  'SHOOTING_GUARD',
+  'SMALL_FORWARD',
+  'POWER_FORWARD',
+  'CENTER',
+];
 
-interface EditableProfile {
-  fullName: string;
-  jerseyNumber: string;
-  position: string;
-  secondaryPosition: string;
-  clubName: string;
-  city: string;
-  heightCm: string;
-  weightKg: string;
-  wingspanCm: string;
-  dominantHand: 'Droite' | 'Gauche' | 'Ambidextre';
-  licenseNumber: string;
-  bio: string;
-  videoUrl: string;
+const LEVELS: PlayerLevel[] = ['DEBUTANT', 'INTERMEDIAIRE', 'AVANCE', 'SEMI_PRO', 'PRO'];
+
+const POSITION_LABELS: Record<PlayerPosition, string> = {
+  POINT_GUARD: 'Meneur',
+  SHOOTING_GUARD: 'Arrière',
+  SMALL_FORWARD: 'Ailier',
+  POWER_FORWARD: 'Ailier fort',
+  CENTER: 'Pivot',
+};
+
+const LEVEL_LABELS: Record<PlayerLevel, string> = {
+  DEBUTANT: 'Débutant',
+  INTERMEDIAIRE: 'Intermédiaire',
+  AVANCE: 'Avancé',
+  SEMI_PRO: 'Semi-professionnel',
+  PRO: 'Professionnel',
+};
+
+const BLOCKER_LABELS: Record<PlayerVisibilityBlocker, string> = {
+  EMAIL_VERIFICATION_REQUIRED: 'Vérifiez votre adresse e-mail pour poursuivre.',
+  GUARDIAN_CONSENT_REQUIRED: 'Le consentement actif de votre tuteur est requis.',
+  VISIBILITY_ELIGIBILITY_NOT_ESTABLISHED:
+    'Les conditions de visibilité ne sont pas encore établies par la réglementation FEBBA.',
+};
+
+const MODERATION_LABELS: Record<PlayerModerationStatus, string> = {
+  PUBLISHED: 'Publié',
+  HIDDEN: 'Masqué',
+  APPEAL_REQUESTED: 'Appel enregistré',
+  UNDER_REVIEW: 'En cours de réexamen',
+  REJECTED: 'Rejeté',
+  REINSTATED: 'Rétabli',
+  REJECTION_CONFIRMED: 'Rejet confirmé',
+};
+
+const MODERATION_TONES: Record<PlayerModerationStatus, 'success' | 'danger' | 'gold' | 'neutral'> =
+  {
+    PUBLISHED: 'success',
+    HIDDEN: 'danger',
+    APPEAL_REQUESTED: 'gold',
+    UNDER_REVIEW: 'gold',
+    REJECTED: 'danger',
+    REINSTATED: 'success',
+    REJECTION_CONFIRMED: 'danger',
+  };
+
+const READ_ONLY_STATUSES: PlayerModerationStatus[] = [
+  'HIDDEN',
+  'APPEAL_REQUESTED',
+  'UNDER_REVIEW',
+  'REJECTED',
+  'REJECTION_CONFIRMED',
+];
+
+function buildFormKey(
+  id: string,
+  moderationStatus: PlayerModerationStatus,
+  position: string | null,
+  level: string | null,
+  heightCm: number | null,
+  city: string | null,
+  bio: string | null,
+  goals: string[],
+  visibilityRequested: boolean,
+) {
+  return JSON.stringify([
+    id,
+    moderationStatus,
+    position,
+    level,
+    heightCm,
+    city,
+    bio,
+    goals,
+    visibilityRequested,
+  ]);
 }
-
-const skillMetrics = [
-  { label: 'Tir extérieur (3PT & Mi-distance)', score: 86 },
-  { label: 'Pénétration & Finition au cercle', score: 91 },
-  { label: 'Défense périmètre & Switch', score: 84 },
-  { label: 'Rebond & Impact physique', score: 88 },
-  { label: 'Vision de jeu & Pick-and-Roll', score: 79 },
-];
-
-const recentGames = [
-  { opponent: 'vs Étoile Filante', result: 'V 82-74', pts: 24, reb: 9, ast: 4 },
-  { opponent: '@ ASFB Bobo', result: 'V 79-71', pts: 19, reb: 11, ast: 2 },
-  { opponent: 'vs RC Kadiogo', result: 'V 88-69', pts: 21, reb: 7, ast: 3 },
-  { opponent: '@ JS Koudougou', result: 'D 73-76', pts: 16, reb: 8, ast: 2 },
-];
 
 export default function ProfileRoute() {
   const { user } = useAuthSession();
-  const [activeTab, setActiveTab] = useState<ProfileTab>('overview');
-  const [isEditing, setIsEditing] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [passwordSaved, setPasswordSaved] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
+  const profile = useMyPlayerProfile(user?.role === 'PLAYER');
+  const update = useUpdateMyPlayerProfile();
+  const review = useRequestMyPlayerProfileReview();
+  const [reviewReason, setReviewReason] = useState('');
+  const [verificationPending, setVerificationPending] = useState(false);
+  const [verificationFeedback, setVerificationFeedback] = useState<{
+    tone: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
-  const [profile, setProfile] = useState<EditableProfile>({
-    fullName: user?.fullName ?? 'Amadou Ouédraogo',
-    jerseyNumber: '10',
-    position: 'Ailier Fort (PF)',
-    secondaryPosition: 'Ailier (SF)',
-    clubName: 'AS Douanes Ouagadougou',
-    city: 'Ouagadougou',
-    heightCm: '198',
-    weightKg: '89',
-    wingspanCm: '207',
-    dominantHand: 'Droite',
-    licenseNumber: 'BF-2026-0142',
-    bio: 'Joueur polyvalent formé à Ouagadougou, capable d’attaquer le cercle en transition, de défendre sur plusieurs postes et de sanctionner à 3 points en catch-and-shoot.',
-    videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-  });
+  function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const text = (name: string) => {
+      const value = data.get(name);
+      return typeof value === 'string' ? value.trim() : '';
+    };
+    const positionValue = text('position');
+    const levelValue = text('level');
+    const heightValue = text('heightCm');
+    const parsedHeight = Number(heightValue);
+    const birthDateValue = text('birthDate');
+    const goals = text('goals')
+      .split('\n')
+      .map((goal) => goal.trim())
+      .filter(Boolean)
+      .slice(0, 5);
 
-  const handleSaveProfile = (e: React.SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setIsEditing(false);
-    setSavedNotice(true);
-    setTimeout(() => {
-      setSavedNotice(false);
-    }, 2600);
-  };
-
-  const handleShareProfile = async () => {
-    try {
-      const publicUrl = `${window.location.origin}${ROUTES.playerDetail('plr-1')}`;
-      await navigator.clipboard.writeText(publicUrl);
-      setCopiedLink(true);
-      setTimeout(() => {
-        setCopiedLink(false);
-      }, 2200);
-    } catch {
-      setCopiedLink(false);
+    const payload: PlayerOwnerUpdate = {
+      position: positionValue ? (positionValue as PlayerPosition) : null,
+      level: levelValue ? (levelValue as PlayerLevel) : null,
+      heightCm: heightValue && Number.isFinite(parsedHeight) ? parsedHeight : null,
+      city: text('city') || null,
+      bio: text('bio') || null,
+      visibilityRequested: data.get('visibilityRequested') === 'on',
+      goals,
+    };
+    if (birthDateValue) {
+      payload.birthDate = birthDateValue;
     }
-  };
 
-  const handlePasswordChange = (e: React.SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (newPassword.trim().length < 10) return;
-    setNewPassword('');
-    setPasswordSaved(true);
-    setTimeout(() => {
-      setPasswordSaved(false);
-    }, 2600);
-  };
+    update.reset();
+    update.mutate(payload);
+  }
+
+  async function resendVerification() {
+    if (!user?.email) return;
+    setVerificationPending(true);
+    setVerificationFeedback(null);
+    try {
+      const response = await resendEmailVerificationApi(user.email);
+      setVerificationFeedback({ tone: 'success', message: response.message });
+    } catch {
+      setVerificationFeedback({
+        tone: 'error',
+        message: 'La demande est temporairement indisponible. Réessayez plus tard.',
+      });
+    } finally {
+      setVerificationPending(false);
+    }
+  }
+
+  if (!user) {
+    return (
+      <div role="status" className="mx-auto max-w-3xl px-4 py-10 text-sm text-slate-500">
+        {fr.states.loadingSession}
+      </div>
+    );
+  }
+
+  if (user.role !== 'PLAYER') {
+    return (
+      <div className="mx-auto max-w-3xl space-y-6 py-4">
+        <Card className="space-y-4">
+          <h1 className="text-2xl font-extrabold text-brand-navy dark:text-white">Mon profil</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Cette page est réservée aux comptes joueurs. Les autres rôles disposent de leurs propres
+            espaces de travail.
+          </p>
+          <Link href={ROUTES.dashboard}>
+            <Button variant="outline" size="sm">
+              Retour au tableau de bord
+            </Button>
+          </Link>
+        </Card>
+      </div>
+    );
+  }
+
+  if (profile.isLoading) {
+    return (
+      <div role="status" className="mx-auto max-w-4xl px-4 py-10 text-sm text-slate-500">
+        Chargement de votre profil joueur…
+      </div>
+    );
+  }
+
+  if (profile.isError || !profile.data) {
+    return (
+      <div className="mx-auto max-w-4xl py-4">
+        <div role="alert">
+          <Card className="space-y-4 border-red-200 dark:border-red-900/60">
+            <h1 className="text-xl font-extrabold text-brand-navy dark:text-white">
+              Impossible de charger votre profil joueur
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              {profile.isError ? mapToAppError(profile.error).message : fr.errors.generic}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void profile.refetch();
+              }}
+            >
+              {fr.states.retry}
+            </Button>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  const player = profile.data;
+  const readOnly = READ_ONLY_STATUSES.includes(player.moderationStatus);
+  const updateError = update.isError ? mapToAppError(update.error) : null;
+  const reviewError = review.isError ? mapToAppError(review.error) : null;
+  const formKey = buildFormKey(
+    player.id,
+    player.moderationStatus,
+    player.position,
+    player.level,
+    player.heightCm,
+    player.city,
+    player.bio,
+    player.goals,
+    player.visibilityRequested,
+  );
 
   return (
-    <div className="space-y-6">
-      {/* Pro Athlete Hero Banner */}
+    <div className="mx-auto max-w-4xl space-y-6 py-2">
       <section className="relative overflow-hidden rounded-3xl bg-brand-navy p-6 text-white shadow-elevated sm:p-8">
         <div
           aria-hidden="true"
-          className="absolute -top-24 -right-16 h-80 w-80 rounded-full bg-brand-orange/25 blur-3xl"
+          className="absolute -top-24 -right-16 h-72 w-72 rounded-full bg-brand-orange/25 blur-3xl"
         />
-        <div
-          aria-hidden="true"
-          className="absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-brand-gold/15 blur-3xl"
-        />
-
-        <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <div className="relative flex h-24 w-24 shrink-0 items-center justify-center rounded-3xl bg-gradient-to-br from-brand-orange to-amber-500 text-3xl font-extrabold text-white shadow-glow">
-              {profile.fullName.charAt(0).toUpperCase()}
-              <span className="absolute -right-2 -bottom-2 rounded-xl border-2 border-brand-navy bg-brand-gold px-2 py-0.5 text-xs font-extrabold text-brand-navy">
-                #{profile.jerseyNumber}
-              </span>
+        <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="orange">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                Profil joueur privé
+              </Badge>
+              <Badge tone={player.visibilityStatus === 'VISIBLE' ? 'success' : 'neutral'}>
+                Visibilité : {player.visibilityStatus === 'VISIBLE' ? 'visible' : 'non visible'}
+              </Badge>
+              <Badge tone={MODERATION_TONES[player.moderationStatus]}>
+                Modération : {MODERATION_LABELS[player.moderationStatus]}
+              </Badge>
             </div>
-
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="orange">{user ? fr.roles[user.role] : 'Joueur'}</Badge>
-                <Badge tone={user?.validationStatus === 'APPROVED' ? 'success' : 'gold'}>
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  {user ? fr.statuses[user.validationStatus] : fr.statuses.APPROVED}
-                </Badge>
-                <span className="inline-flex items-center gap-1 rounded-pill bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-brand-gold">
-                  <Sparkles className="h-3 w-3" aria-hidden="true" />
-                  Profil 92% complet
-                </span>
-              </div>
-
-              <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-                {profile.fullName}
-              </h1>
-
-              <p className="flex flex-wrap items-center gap-2.5 text-xs font-medium text-slate-300 sm:text-sm">
-                <span className="font-semibold text-white">{profile.position}</span>
-                <span>·</span>
-                <span>{profile.clubName}</span>
-                <span>·</span>
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5 text-brand-gold" aria-hidden="true" />
-                  {profile.city}
-                </span>
-                <span>·</span>
-                <span>Licence {profile.licenseNumber}</span>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              variant="outline"
-              size="sm"
-              className="border-white/25 bg-white/5 text-white hover:bg-white/15"
-              onClick={() => {
-                setIsEditing((prev) => !prev);
-                setActiveTab('overview');
-              }}
-            >
-              <Edit3 className="h-4 w-4" aria-hidden="true" />
-              {isEditing ? 'Fermer l’édition' : 'Modifier le profil'}
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              className="border-white/25 bg-white/5 text-white hover:bg-white/15"
-              onClick={() => {
-                void handleShareProfile();
-              }}
-            >
-              {copiedLink ? (
+            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+              {player.displayName}
+            </h1>
+            <p className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
+              <span>{fr.statuses[player.accountValidationStatus]}</span>
+              {player.city ? (
                 <>
-                  <Check className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                  Lien copié
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-3.5 w-3.5 text-brand-gold" aria-hidden="true" />
+                    {player.city}
+                  </span>
                 </>
-              ) : (
+              ) : null}
+              {player.position ? (
                 <>
-                  <Share2 className="h-4 w-4" aria-hidden="true" />
-                  Partager
+                  <span aria-hidden="true">·</span>
+                  <span>{POSITION_LABELS[player.position]}</span>
                 </>
-              )}
-            </Button>
-
-            <Link href={ROUTES.playerDetail('plr-1')}>
-              <Button variant="primary" size="sm">
-                Fiche publique
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </Button>
-            </Link>
-          </div>
-        </div>
-
-        {/* Completion Progress Bar */}
-        <div className="relative z-10 mt-6 border-t border-white/15 pt-4">
-          <div className="mb-1.5 flex items-center justify-between text-xs">
-            <span className="font-semibold text-slate-200">
-              Indice de visibilité recruteurs (Profil Pro FEBBA)
-            </span>
-            <span className="font-extrabold text-brand-gold">92%</span>
-          </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
-            <div className="h-full w-[92%] rounded-full bg-gradient-to-r from-brand-orange to-brand-gold" />
+              ) : null}
+            </p>
           </div>
         </div>
       </section>
 
-      {savedNotice ? (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          Vos informations sportives ont été mises à jour pour votre espace.
-        </div>
-      ) : null}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-7">
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-lg font-extrabold text-brand-navy dark:text-white">
+                <Ruler className="h-5 w-5 text-brand-orange" aria-hidden="true" />
+                Informations sportives
+              </h2>
+              {readOnly ? <Badge tone="danger">Lecture seule</Badge> : null}
+            </div>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Ces informations restent privées. La demande de visibilité ne suffit pas à rendre le
+              profil public ou visible par les recruteurs.
+            </p>
 
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Onglets du profil">
-        {(
-          [
-            { id: 'overview', label: 'Aperçu & Mensurations' },
-            { id: 'performance', label: 'Performance & Shot Chart' },
-            { id: 'career', label: 'Palmarès & Parcours' },
-            { id: 'security', label: 'Sécurité & Compte' },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            onClick={() => {
-              setActiveTab(tab.id);
-            }}
-            className={cn(
-              'min-h-[42px] rounded-pill px-4 text-sm font-bold transition-all duration-ui',
-              activeTab === tab.id
-                ? 'bg-brand-orange text-white shadow-sm'
-                : 'border border-slate-200 bg-white text-slate-600 hover:border-brand-orange/50 dark:border-slate-700 dark:bg-surface-cardDark dark:text-slate-300',
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+            <form key={formKey} onSubmit={handleSubmit} className="space-y-5">
+              <fieldset disabled={readOnly || update.isPending} className="space-y-5">
+                <legend className="sr-only">Informations sportives</legend>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="player-position"
+                      className="text-sm font-medium text-brand-navy dark:text-slate-200"
+                    >
+                      Poste
+                    </label>
+                    <select
+                      id="player-position"
+                      name="position"
+                      defaultValue={player.position ?? ''}
+                      className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-brand-navy focus:border-brand-orange focus:outline-none dark:border-slate-600 dark:bg-surface-cardDark dark:text-slate-100"
+                    >
+                      <option value="">À préciser</option>
+                      {POSITIONS.map((value) => (
+                        <option key={value} value={value}>
+                          {POSITION_LABELS[value]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-      {/* Tab Content */}
-      {activeTab === 'overview' ? (
-        isEditing ? (
-          <Card className="animate-fade-up">
-            <form onSubmit={handleSaveProfile} className="space-y-5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-extrabold text-brand-navy dark:text-white">
-                  Éditer ma fiche athlète
-                </h2>
-                <Badge tone="orange">Mode édition</Badge>
-              </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label
+                      htmlFor="player-level"
+                      className="text-sm font-medium text-brand-navy dark:text-slate-200"
+                    >
+                      Niveau
+                    </label>
+                    <select
+                      id="player-level"
+                      name="level"
+                      defaultValue={player.level ?? ''}
+                      className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-brand-navy focus:border-brand-orange focus:outline-none dark:border-slate-600 dark:bg-surface-cardDark dark:text-slate-100"
+                    >
+                      <option value="">À préciser</option>
+                      {LEVELS.map((value) => (
+                        <option key={value} value={value}>
+                          {LEVEL_LABELS[value]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <Input
-                  label="Nom complet"
-                  value={profile.fullName}
-                  onChange={(e) => {
-                    setProfile({ ...profile, fullName: e.target.value });
-                  }}
-                />
-                <Input
-                  label="Numéro de maillot"
-                  value={profile.jerseyNumber}
-                  onChange={(e) => {
-                    setProfile({ ...profile, jerseyNumber: e.target.value });
-                  }}
-                />
-                <Input
-                  label="Poste principal"
-                  value={profile.position}
-                  onChange={(e) => {
-                    setProfile({ ...profile, position: e.target.value });
-                  }}
-                />
-                <Input
-                  label="Club actuel"
-                  value={profile.clubName}
-                  onChange={(e) => {
-                    setProfile({ ...profile, clubName: e.target.value });
-                  }}
-                />
-                <Input
-                  label="Ville"
-                  value={profile.city}
-                  onChange={(e) => {
-                    setProfile({ ...profile, city: e.target.value });
-                  }}
-                />
-                <Input
-                  label="Taille (cm)"
-                  value={profile.heightCm}
-                  onChange={(e) => {
-                    setProfile({ ...profile, heightCm: e.target.value });
-                  }}
-                />
-                <Input
-                  label="Poids (kg)"
-                  value={profile.weightKg}
-                  onChange={(e) => {
-                    setProfile({ ...profile, weightKg: e.target.value });
-                  }}
-                />
-                <Input
-                  label="Envergure (cm)"
-                  value={profile.wingspanCm}
-                  onChange={(e) => {
-                    setProfile({ ...profile, wingspanCm: e.target.value });
-                  }}
-                />
-                <Input
-                  label="Lien vidéo moments forts"
-                  value={profile.videoUrl}
-                  onChange={(e) => {
-                    setProfile({ ...profile, videoUrl: e.target.value });
-                  }}
-                />
-              </div>
+                  <Input
+                    label="Taille (cm)"
+                    name="heightCm"
+                    type="number"
+                    min={80}
+                    max={260}
+                    defaultValue={player.heightCm ?? ''}
+                  />
 
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="profile-bio"
-                  className="text-sm font-medium text-brand-navy dark:text-slate-200"
-                >
-                  Biographie sportive &amp; objectifs
+                  <Input
+                    label="Ville"
+                    name="city"
+                    maxLength={100}
+                    defaultValue={player.city ?? ''}
+                  />
+
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Date de naissance (privée)"
+                      name="birthDate"
+                      type="date"
+                      aria-describedby="birth-date-hint"
+                    />
+                    <p
+                      id="birth-date-hint"
+                      className="mt-1.5 text-xs text-slate-500 dark:text-slate-400"
+                    >
+                      Utilisée uniquement côté serveur pour appliquer les règles de protection des
+                      mineurs. Elle n&apos;est jamais réaffichée ni exposée dans les réponses.
+                      Laissez vide pour conserver la valeur déjà enregistrée.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="player-bio"
+                    className="text-sm font-medium text-brand-navy dark:text-slate-200"
+                  >
+                    Présentation
+                  </label>
+                  <textarea
+                    id="player-bio"
+                    name="bio"
+                    rows={4}
+                    maxLength={2000}
+                    defaultValue={player.bio ?? ''}
+                    className="rounded-lg border border-slate-300 bg-white p-3 text-sm text-brand-navy focus:border-brand-orange focus:outline-none dark:border-slate-600 dark:bg-surface-cardDark dark:text-white"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="player-goals"
+                    className="text-sm font-medium text-brand-navy dark:text-slate-200"
+                  >
+                    Objectifs (un par ligne, 5 maximum)
+                  </label>
+                  <textarea
+                    id="player-goals"
+                    name="goals"
+                    rows={4}
+                    defaultValue={player.goals.join('\n')}
+                    className="rounded-lg border border-slate-300 bg-white p-3 text-sm text-brand-navy focus:border-brand-orange focus:outline-none dark:border-slate-600 dark:bg-surface-cardDark dark:text-white"
+                  />
+                </div>
+
+                <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
+                  <input
+                    name="visibilityRequested"
+                    type="checkbox"
+                    defaultChecked={player.visibilityRequested}
+                    className="mt-1 h-4 w-4 accent-brand-orange"
+                  />
+                  <span className="text-slate-700 dark:text-slate-300">
+                    Je demande la visibilité de mon profil lorsqu&apos;il sera admissible. Cette
+                    demande ne rend pas le profil visible immédiatement.
+                  </span>
                 </label>
-                <textarea
-                  id="profile-bio"
-                  rows={3}
-                  value={profile.bio}
-                  onChange={(e) => {
-                    setProfile({ ...profile, bio: e.target.value });
-                  }}
-                  className="rounded-xl border border-slate-300 bg-white p-3 text-sm text-brand-navy focus:border-brand-orange focus:outline-none dark:border-slate-600 dark:bg-[#0D111D] dark:text-white"
-                />
-              </div>
 
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setIsEditing(false);
-                  }}
-                >
-                  Annuler
-                </Button>
-                <Button type="submit" variant="primary">
-                  <Save className="h-4 w-4" aria-hidden="true" />
-                  Enregistrer les modifications
-                </Button>
-              </div>
+                {!readOnly ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button type="submit" variant="primary" loading={update.isPending}>
+                      {!update.isPending ? <Save className="h-4 w-4" aria-hidden="true" /> : null}
+                      Enregistrer mon profil
+                    </Button>
+                    {update.isSuccess ? (
+                      <p
+                        role="status"
+                        className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 dark:text-emerald-400"
+                      >
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                        Profil enregistré.
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </fieldset>
+
+              {updateError ? (
+                <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
+                  {updateError.message}
+                </p>
+              ) : null}
             </form>
           </Card>
-        ) : (
-          <div className="grid gap-6 lg:grid-cols-12">
-            {/* Left column: Measurables + Bio */}
-            <div className="space-y-6 lg:col-span-7">
-              <Card className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="flex items-center gap-2 text-lg font-extrabold text-brand-navy dark:text-white">
-                    <Ruler className="h-5 w-5 text-brand-orange" aria-hidden="true" />
-                    Mensurations &amp; Identité physique
-                  </h2>
-                  <Badge tone="neutral">Vérifié camp FEBBA</Badge>
-                </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-xl bg-slate-50 p-3.5 dark:bg-[#0D111D]">
-                    <span className="text-[11px] font-semibold text-slate-400">Taille</span>
-                    <p className="mt-1 text-lg font-extrabold text-brand-navy dark:text-white">
-                      {profile.heightCm} cm
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3.5 dark:bg-[#0D111D]">
-                    <span className="text-[11px] font-semibold text-slate-400">Poids</span>
-                    <p className="mt-1 text-lg font-extrabold text-brand-navy dark:text-white">
-                      {profile.weightKg} kg
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3.5 dark:bg-[#0D111D]">
-                    <span className="text-[11px] font-semibold text-slate-400">Envergure</span>
-                    <p className="mt-1 text-lg font-extrabold text-brand-orange">
-                      {profile.wingspanCm} cm
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 p-3.5 dark:bg-[#0D111D]">
-                    <span className="text-[11px] font-semibold text-slate-400">Main forte</span>
-                    <p className="mt-1 text-lg font-extrabold text-brand-navy dark:text-white">
-                      {profile.dominantHand}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="space-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Rapport de scouting personnel
-                  </h3>
-                  <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-                    {profile.bio}
+          {!readOnly ? (
+            <Card className="space-y-3">
+              <h2 className="flex items-center gap-2 text-lg font-extrabold text-brand-navy dark:text-white">
+                <Info className="h-5 w-5 text-brand-orange" aria-hidden="true" />
+                Statut de vérification de l&apos;e-mail
+              </h2>
+              {player.emailVerified ? (
+                <p className="text-sm text-emerald-700 dark:text-emerald-400">
+                  Votre adresse e-mail est vérifiée.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-sm text-slate-600 dark:text-slate-300">
+                    Votre adresse e-mail n&apos;est pas encore vérifiée. Un lien de vérification
+                    reste nécessaire pour poursuivre la mise en relation.
                   </p>
-                </div>
-              </Card>
-
-              <Card className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="flex items-center gap-2 text-lg font-extrabold text-brand-navy dark:text-white">
-                    <Video className="h-5 w-5 text-brand-orange" aria-hidden="true" />
-                    Bande vidéo &amp; Highlights
-                  </h2>
                   <Button
-                    variant="ghost"
+                    type="button"
+                    variant="outline"
                     size="sm"
+                    loading={verificationPending}
                     onClick={() => {
-                      setIsEditing(true);
+                      void resendVerification();
                     }}
                   >
-                    Mettre à jour
+                    Renvoyer le lien de vérification
                   </Button>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-[#0D111D]">
-                  <div>
-                    <p className="text-sm font-bold text-brand-navy dark:text-white">
-                      Mixtape Saison Régulière 2026
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Clips vérifiés · Haute définition
-                    </p>
-                  </div>
-                  <a href={profile.videoUrl} target="_blank" rel="noopener noreferrer">
-                    <Button variant="secondary" size="sm">
-                      Visionner
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
-                  </a>
-                </div>
-              </Card>
-            </div>
-
-            {/* Right column: DNA Skills + Quick Actions */}
-            <div className="space-y-6 lg:col-span-5">
-              <Card className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="flex items-center gap-2 text-lg font-extrabold text-brand-navy dark:text-white">
-                    <Activity className="h-5 w-5 text-brand-orange" aria-hidden="true" />
-                    ADN Technique du joueur
-                  </h2>
-                  <Badge tone="gold">Élite</Badge>
-                </div>
-                <div className="space-y-3.5">
-                  {skillMetrics.map((skill) => (
-                    <div key={skill.label} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs font-semibold">
-                        <span className="text-brand-navy dark:text-slate-200">{skill.label}</span>
-                        <span className="font-extrabold text-brand-orange">{skill.score}/100</span>
-                      </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-brand-orange to-brand-gold"
-                          style={{ width: `${String(skill.score)}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-
-              <Card className="space-y-3 bg-gradient-to-br from-brand-navy to-[#1E2542] text-white">
-                <h2 className="text-base font-extrabold text-white">Actions rapides carrière</h2>
-                <div className="grid gap-2">
-                  <Link href={ROUTES.offers}>
-                    <Button variant="primary" className="w-full justify-between">
-                      <span>Explorer les offres compatibles</span>
-                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </Link>
-                  <Link href={ROUTES.subscriptions}>
-                    <Button
-                      variant="outline"
-                      className="w-full justify-between border-white/25 text-white hover:bg-white/10"
+                  {verificationFeedback ? (
+                    <p
+                      role={verificationFeedback.tone === 'error' ? 'alert' : 'status'}
+                      className={
+                        verificationFeedback.tone === 'error'
+                          ? 'text-sm text-red-700 dark:text-red-400'
+                          : 'text-sm text-emerald-700 dark:text-emerald-400'
+                      }
                     >
-                      <span>Activer le badge Pro Talent</span>
-                      <Sparkles className="h-4 w-4 text-brand-gold" aria-hidden="true" />
-                    </Button>
-                  </Link>
+                      {verificationFeedback.message}
+                    </p>
+                  ) : null}
                 </div>
-              </Card>
-            </div>
-          </div>
-        )
-      ) : activeTab === 'performance' ? (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Card className="p-4 text-center">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Points / Match
-              </span>
-              <p className="mt-1 text-3xl font-extrabold text-brand-orange">19.4</p>
+              )}
             </Card>
-            <Card className="p-4 text-center">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Rebonds / Match
-              </span>
-              <p className="mt-1 text-3xl font-extrabold text-brand-navy dark:text-white">8.2</p>
-            </Card>
-            <Card className="p-4 text-center">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Passes / Match
-              </span>
-              <p className="mt-1 text-3xl font-extrabold text-brand-navy dark:text-white">2.8</p>
-            </Card>
-            <Card className="p-4 text-center">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Adresse Globale
-              </span>
-              <p className="mt-1 text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">
-                54%
-              </p>
-            </Card>
-          </div>
-
-          <Card className="space-y-4">
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-brand-navy dark:text-white">
-              <Flame className="h-5 w-5 text-brand-orange" aria-hidden="true" />
-              Carte des tirs officielle — Saison 2026-2027
-            </h2>
-            <ShotChartSvg playerName={profile.fullName} />
-          </Card>
-
-          <Card className="space-y-4">
-            <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
-              Derniers matchs enregistrés
-            </h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {recentGames.map((game) => (
-                <div
-                  key={game.opponent}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-[#0D111D]"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-brand-navy dark:text-white">
-                      {game.opponent}
-                    </span>
-                    <Badge tone={game.result.startsWith('V') ? 'success' : 'neutral'}>
-                      {game.result}
-                    </Badge>
-                  </div>
-                  <p className="mt-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    {game.pts} PTS · {game.reb} REB · {game.ast} AST
-                  </p>
-                </div>
-              ))}
-            </div>
-          </Card>
+          ) : null}
         </div>
-      ) : activeTab === 'career' ? (
-        <div className="grid gap-6 md:grid-cols-2">
-          <Card className="space-y-4">
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-brand-navy dark:text-white">
-              <Trophy className="h-5 w-5 text-brand-gold" aria-hidden="true" />
-              Palmarès &amp; Récompenses
-            </h2>
-            <ul className="space-y-3 text-sm">
-              <li className="flex items-start gap-3 rounded-xl bg-slate-50 p-3.5 dark:bg-[#0D111D]">
-                <Award className="mt-0.5 h-5 w-5 shrink-0 text-brand-orange" aria-hidden="true" />
-                <div>
-                  <p className="font-bold text-brand-navy dark:text-white">
-                    MVP Tournoi d&apos;Ouverture LNBB 2026
-                  </p>
-                  <p className="text-xs text-slate-500">Palais des Sports de Ouaga 2000</p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3 rounded-xl bg-slate-50 p-3.5 dark:bg-[#0D111D]">
-                <Award className="mt-0.5 h-5 w-5 shrink-0 text-brand-gold" aria-hidden="true" />
-                <div>
-                  <p className="font-bold text-brand-navy dark:text-white">
-                    Équipe Type Nationale U20
-                  </p>
-                  <p className="text-xs text-slate-500">Fédération Burkinabè de Basketball</p>
-                </div>
-              </li>
-            </ul>
-          </Card>
 
-          <Card className="space-y-4">
-            <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
-              Recommandations d&apos;entraîneurs
-            </h2>
-            <blockquote className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm italic leading-relaxed text-slate-700 dark:border-slate-700 dark:bg-[#0D111D] dark:text-slate-300">
-              &laquo; Athlète rigoureux à l&apos;entraînement, très bon QI basket sur les rotations
-              défensives et grande marge de progression sur le tir après dribble. &raquo;
-              <footer className="mt-3 not-italic text-xs font-bold text-brand-orange">
-                — Coach Issaka Sawadogo, AS Douanes Ouagadougou
-              </footer>
-            </blockquote>
-          </Card>
-        </div>
-      ) : (
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="space-y-6 lg:col-span-5">
           <Card className="space-y-4">
             <h2 className="flex items-center gap-2 text-lg font-extrabold text-brand-navy dark:text-white">
               <Lock className="h-5 w-5 text-brand-orange" aria-hidden="true" />
-              Sécurité du compte
+              Confidentialité &amp; visibilité
             </h2>
             <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm dark:bg-[#0D111D]">
               <p>
-                <span className="text-slate-500">E-mail :</span>{' '}
+                <span className="text-slate-500 dark:text-slate-400">Visibilité :</span>{' '}
                 <strong className="text-brand-navy dark:text-white">
-                  {user?.email ?? 'amadou.ouedraogo@fasohoops.bf'}
+                  {player.visibilityStatus === 'VISIBLE' ? 'Visible' : 'Non visible'}
                 </strong>
               </p>
               <p>
-                <span className="text-slate-500">Double authentification :</span>{' '}
+                <span className="text-slate-500 dark:text-slate-400">Modération :</span>{' '}
                 <strong className="text-brand-navy dark:text-white">
-                  {user?.mfaEnabled ? 'Activée (TOTP)' : 'Standard'}
+                  {MODERATION_LABELS[player.moderationStatus]}
                 </strong>
+              </p>
+              <p>
+                <span className="text-slate-500 dark:text-slate-400">Mise en relation :</span>{' '}
+                <strong className="text-brand-navy dark:text-white">
+                  {player.contactVisible ? 'Activée par le serveur' : 'Désactivée'}
+                </strong>
+              </p>
+              <p>
+                <span className="text-slate-500 dark:text-slate-400">Compte :</span>{' '}
+                <strong className="break-all text-brand-navy dark:text-white">{user.email}</strong>
               </p>
             </div>
 
-            <form onSubmit={handlePasswordChange} className="space-y-3">
-              <Input
-                label="Nouveau mot de passe (10 caractères min.)"
-                type="password"
-                value={newPassword}
-                onChange={(e) => {
-                  setNewPassword(e.target.value);
-                }}
-                placeholder="••••••••••"
-              />
-              {passwordSaved ? (
-                <p role="status" className="text-xs font-semibold text-emerald-600">
-                  Mot de passe mis à jour avec succès.
-                </p>
-              ) : null}
-              <Button type="submit" variant="secondary" disabled={newPassword.trim().length < 10}>
-                Mettre à jour le mot de passe
-              </Button>
-            </form>
-          </Card>
+            {player.visibilityBlockers.length > 0 ? (
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Conditions à remplir
+                </h3>
+                <ul
+                  aria-label="Conditions à remplir"
+                  className="list-disc space-y-1.5 pl-5 text-sm text-slate-600 dark:text-slate-300"
+                >
+                  {player.visibilityBlockers.map((blocker) => (
+                    <li key={blocker}>{BLOCKER_LABELS[blocker]}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
 
-          <Card className="space-y-4">
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-brand-navy dark:text-white">
-              <ShieldCheck className="h-5 w-5 text-emerald-600" aria-hidden="true" />
-              Confidentialité &amp; Statut FEBBA
-            </h2>
-            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              L&apos;affichage de vos coordonnées directes est strictement contrôlé par le backend
-              FEBBA et les règles de protection des mineurs.
+            <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              Aucune coordonnée personnelle, date de naissance ou catégorie d&apos;âge n&apos;est
+              exposée dans les réponses publiques ou les projections. La décision de visibilité est
+              toujours prise par le serveur.
             </p>
+
             <div className="flex flex-wrap gap-2">
               <Link href={ROUTES.guardianConsents}>
                 <Button variant="outline" size="sm">
-                  Voir les consentements
+                  Consentements tuteur
                 </Button>
               </Link>
               <Link href={ROUTES.dashboard}>
                 <Button variant="ghost" size="sm">
-                  Retour au tableau de bord
+                  Tableau de bord
                 </Button>
               </Link>
             </div>
           </Card>
+
+          {readOnly && player.rejectionReason ? (
+            <Card className="space-y-2 border-red-200 bg-red-50/60 dark:border-red-900/60 dark:bg-red-950/20">
+              <h2 className="text-base font-extrabold text-red-800 dark:text-red-300">
+                Motif de la décision
+              </h2>
+              <p className="text-sm text-red-700 dark:text-red-300">{player.rejectionReason}</p>
+            </Card>
+          ) : null}
+
+          {player.reviewRequestAllowed ? (
+            <Card className="space-y-3">
+              <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
+                Demander un réexamen
+              </h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                Votre profil est masqué ou rejeté. Vous pouvez transmettre un motif unique à
+                l&apos;équipe de modération FEBBA.
+              </p>
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="player-review-reason"
+                  className="text-sm font-medium text-brand-navy dark:text-slate-200"
+                >
+                  Motif de votre appel
+                </label>
+                <textarea
+                  id="player-review-reason"
+                  rows={4}
+                  maxLength={1000}
+                  value={reviewReason}
+                  onChange={(event) => {
+                    setReviewReason(event.target.value);
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white p-3 text-sm text-brand-navy focus:border-brand-orange focus:outline-none dark:border-slate-600 dark:bg-surface-cardDark dark:text-white"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                loading={review.isPending}
+                disabled={reviewReason.trim().length === 0}
+                onClick={() => {
+                  review.reset();
+                  review.mutate(reviewReason.trim(), {
+                    onSuccess: () => {
+                      setReviewReason('');
+                    },
+                  });
+                }}
+              >
+                Demander un réexamen
+              </Button>
+              {reviewError ? (
+                <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+                  {reviewError.message}
+                </p>
+              ) : null}
+              {review.isSuccess ? (
+                <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+                  Votre demande a été enregistrée.
+                </p>
+              ) : null}
+            </Card>
+          ) : null}
         </div>
-      )}
+      </div>
     </div>
   );
 }

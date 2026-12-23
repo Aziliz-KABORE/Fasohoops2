@@ -19,7 +19,10 @@ import org.springframework.dao.DataIntegrityViolationException;
 import jakarta.validation.ConstraintViolationException;
 import bf.fasohoops.api.auth.AuthRateLimiter;
 import bf.fasohoops.api.auth.AuthService;
+import bf.fasohoops.api.players.PlayerProfileService;
 import org.springframework.http.HttpHeaders;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -43,6 +46,16 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AuthService.AuthFailure.class)
     public ResponseEntity<ApiError> handleAuthFailure(AuthService.AuthFailure ex, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.valueOf(ex.status());
+        ApiError body = ApiError.builder().type(BASE_TYPE + ex.code().toLowerCase())
+                .title(status.getReasonPhrase()).status(status.value()).code(ex.code())
+                .detail(ex.getMessage()).instance(request.getRequestURI()).build();
+        return problem(status, body);
+    }
+
+    @ExceptionHandler(PlayerProfileService.ProfileFailure.class)
+    public ResponseEntity<ApiError> handlePlayerProfileFailure(PlayerProfileService.ProfileFailure ex,
+                                                                HttpServletRequest request) {
         HttpStatus status = HttpStatus.valueOf(ex.status());
         ApiError body = ApiError.builder().type(BASE_TYPE + ex.code().toLowerCase())
                 .title(status.getReasonPhrase()).status(status.value()).code(ex.code())
@@ -209,6 +222,14 @@ public class GlobalExceptionHandler {
 
         log.debug("Access denied on {}: {}", request.getRequestURI(), ex.getMessage());
 
+        if (isAdminWithoutVerifiedMfa(request)) {
+            ApiError body = ApiError.builder().type(BASE_TYPE + "mfa-required")
+                    .title("MFA requis").status(HttpStatus.FORBIDDEN.value()).code("MFA_REQUIRED")
+                    .detail("Une session MFA vérifiée est obligatoire pour cette opération.")
+                    .instance(request.getRequestURI()).build();
+            return problem(HttpStatus.FORBIDDEN, body);
+        }
+
         ApiError body = ApiError.builder()
                 .type(BASE_TYPE + "forbidden")
                 .title("Accès refusé")
@@ -219,6 +240,24 @@ public class GlobalExceptionHandler {
                 .build();
 
         return problem(HttpStatus.FORBIDDEN, body);
+    }
+
+    private static boolean isAdminWithoutVerifiedMfa(HttpServletRequest request) {
+        if (!request.getRequestURI().startsWith("/api/v1/admin/")) {
+            return false;
+        }
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null) {
+            return false;
+        }
+        boolean admin = false;
+        boolean mfa = false;
+        for (var authority : authentication.getAuthorities()) {
+            String value = authority.getAuthority();
+            if ("ROLE_ADMIN".equals(value)) admin = true;
+            if ("MFA_AUTHENTICATED".equals(value)) mfa = true;
+        }
+        return admin && !mfa;
     }
 
     // -------------------------------------------------------------------------

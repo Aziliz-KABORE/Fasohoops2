@@ -85,7 +85,8 @@ class GuardianConsentControllerTest {
         mvc.perform(get("/api/v1/players/" + playerId + "/privacy-preview")
                         .with(jwt().jwt(j -> j.subject(guardianId.toString()).claim("role", "AGENT").claim("validation_status", "APPROVED"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ageBand").value("U18"))
+                .andExpect(jsonPath("$.ageBand").doesNotExist())
+                .andExpect(jsonPath("$.ageCategory").doesNotExist())
                 .andExpect(jsonPath("$.contactVisible").value(true))
                 .andExpect(jsonPath("$.email").doesNotExist())
                 .andExpect(jsonPath("$.phone").doesNotExist())
@@ -142,7 +143,7 @@ class GuardianConsentControllerTest {
                 @Override
                 public MinorSafeProfileView viewProfile(UUID playerId, UUID viewerId, AuthService.UserRole viewerRole, AuthService.ValidationStatus viewerStatus, String clientIp) {
                     return new MinorSafeProfileView(playerId, "Boukary Compaore", "Banfora", "POINT_GUARD", "INTERMEDIAIRE",
-                            "U18", true, true, true);
+                            true, true, true);
                 }
             };
         }

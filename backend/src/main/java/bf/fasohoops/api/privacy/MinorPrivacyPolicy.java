@@ -21,23 +21,6 @@ public class MinorPrivacyPolicy {
         return Period.between(birthDate, referenceDate).getYears() < 18;
     }
 
-    public String ageBand(LocalDate birthDate, LocalDate referenceDate) {
-        if (birthDate == null) {
-            return "MINEUR";
-        }
-        int years = Period.between(birthDate, referenceDate).getYears();
-        if (years < 15) {
-            return "U15";
-        }
-        if (years < 18) {
-            return "U18";
-        }
-        if (years < 20) {
-            return "U20";
-        }
-        return "SENIOR";
-    }
-
     public boolean canViewProfile(ViewerContext viewer, PlayerPrivacyState player) {
         if (viewer == null || viewer.accountId() == null) {
             return !player.minor() && player.discoverable();
@@ -56,14 +39,14 @@ public class MinorPrivacyPolicy {
             if (!player.hasActiveConsent() || !player.discoverable()) {
                 return false;
             }
-            // Unvalidated agents are strictly denied access to minor profiles (section 6.4).
-            if (viewer.role() == AuthService.UserRole.AGENT
-                    && viewer.validationStatus() != AuthService.ValidationStatus.APPROVED) {
+            // Aucun accès aux mineurs par défaut pour les agents : un mandat
+            // accepté par le tuteur n'existe pas encore. Les clubs et
+            // entraîneurs doivent être validés FEBBA (statut APPROVED).
+            if (viewer.validationStatus() != AuthService.ValidationStatus.APPROVED) {
                 return false;
             }
             return viewer.role() == AuthService.UserRole.CLUB
-                    || viewer.role() == AuthService.UserRole.COACH
-                    || viewer.role() == AuthService.UserRole.AGENT;
+                    || viewer.role() == AuthService.UserRole.COACH;
         }
         return player.discoverable();
     }

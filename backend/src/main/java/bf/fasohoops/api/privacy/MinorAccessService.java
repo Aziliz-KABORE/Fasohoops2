@@ -86,7 +86,6 @@ public class MinorAccessService {
                 (String) row[1],
                 (String) row[2],
                 (String) row[3],
-                policy.ageBand(birthDate, today),
                 isMinor,
                 discoverable,
                 contactVisible);
@@ -98,7 +97,6 @@ public class MinorAccessService {
             String city,
             String position,
             String level,
-            String ageBand,
             boolean isMinor,
             boolean discoverable,
             boolean contactVisible) {}

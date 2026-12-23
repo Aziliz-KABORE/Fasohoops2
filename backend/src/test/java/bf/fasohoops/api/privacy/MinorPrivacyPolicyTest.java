@@ -16,14 +16,13 @@ class MinorPrivacyPolicyTest {
     void unknownBirthDateIsNeverTreatedAsAdult() {
         LocalDate ref = LocalDate.of(2026, 12, 18);
         assertTrue(policy.isMinor(null, ref));
-        assertEquals("MINEUR", policy.ageBand(null, ref));
         assertTrue(policy.isMinor(LocalDate.of(2009, 5, 1), ref));
-        assertEquals("U18", policy.ageBand(LocalDate.of(2009, 5, 1), ref));
+        assertTrue(policy.isMinor(LocalDate.of(2008, 12, 19), ref));
         assertFalse(policy.isMinor(LocalDate.of(2004, 1, 1), ref));
     }
 
     @Test
-    void enforcesConsentAndValidatedAgentForMinorProfiles() {
+    void enforcesConsentAndValidatedRecruiterForMinorProfiles() {
         UUID playerId = UUID.randomUUID();
         var minorNoConsent = new MinorPrivacyPolicy.PlayerPrivacyState(playerId, true, false, false);
         var minorWithConsent = new MinorPrivacyPolicy.PlayerPrivacyState(playerId, true, true, true);
@@ -32,14 +31,20 @@ class MinorPrivacyPolicyTest {
                 UUID.randomUUID(), AuthService.UserRole.AGENT, AuthService.ValidationStatus.PENDING, false);
         var validatedAgent = new MinorPrivacyPolicy.ViewerContext(
                 UUID.randomUUID(), AuthService.UserRole.AGENT, AuthService.ValidationStatus.APPROVED, false);
+        var unvalidatedClub = new MinorPrivacyPolicy.ViewerContext(
+                UUID.randomUUID(), AuthService.UserRole.CLUB, AuthService.ValidationStatus.PENDING, false);
+        var validatedClub = new MinorPrivacyPolicy.ViewerContext(
+                UUID.randomUUID(), AuthService.UserRole.CLUB, AuthService.ValidationStatus.APPROVED, false);
         var publicViewer = new MinorPrivacyPolicy.ViewerContext(null, null, null, false);
 
         assertFalse(policy.canViewProfile(publicViewer, minorWithConsent));
         assertFalse(policy.isContactVisible(publicViewer, minorWithConsent));
 
-        assertFalse(policy.canViewProfile(validatedAgent, minorNoConsent));
+        assertFalse(policy.canViewProfile(validatedClub, minorNoConsent));
         assertFalse(policy.canViewProfile(unvalidatedAgent, minorWithConsent));
-        assertTrue(policy.canViewProfile(validatedAgent, minorWithConsent));
-        assertTrue(policy.isContactVisible(validatedAgent, minorWithConsent));
+        assertFalse(policy.canViewProfile(validatedAgent, minorWithConsent));
+        assertFalse(policy.canViewProfile(unvalidatedClub, minorWithConsent));
+        assertTrue(policy.canViewProfile(validatedClub, minorWithConsent));
+        assertTrue(policy.isContactVisible(validatedClub, minorWithConsent));
     }
 }

@@ -1,0 +1,1116 @@
+openapi: 3.1.0
+info:
+  title: FasoHoops.BF — contrat joueurs (Étape 3)
+  version: 0.3.0-draft
+  description: >-
+    Brouillon réconcilié avec `origin/dev` (`642d6d6`) le 2026-12-23.
+    `GET/PUT /players/me`, `POST /players/me/review-requests`, les routes
+    `/admin/players/{playerId}/*` (ADMIN + MFA obligatoire) et les routes
+    tuteur réellement exposées par le backend sont implémentés. La migration
+    Flyway V7 a été appliquée sur PostgreSQL 17.12 et le schéma JPA validé au
+    démarrage. Les tests Testcontainers restent à exécuter en CI. Les routes
+    portant `x-status: BLOCKED` ou `PLANNED` ne doivent pas être développées
+    avant résolution des questions de `docs/product-decisions.md`.
+    Aucune projection n'expose `ageCategory` (validation FEBBA en attente) ni
+    de date de naissance : `birthDate` est uniquement un champ d'entrée privé
+    (`writeOnly: true`).
+servers:
+  - url: /api/v1
+security:
+  - {}
+  - bearerAuth: []
+tags:
+  - name: Players
+  - name: Guardians
+paths:
+  /players:
+    get:
+      tags: [Players]
+      operationId: searchPlayers
+      x-status: BLOCKED
+      x-implementation-status: NON EXÉCUTÉ
+      x-blocked-by:
+        - validation FEBBA des catégories d'âge et de la règle de saison
+        - revue FEBBA/juridique des règles de visibilité des mineurs
+        - confirmation des rôles qui comptent comme recruteur validé
+      summary: Rechercher des joueurs
+      description: >-
+        Résumé public minimal pour les adultes ; aucun mineur n'est retourné à un
+        lecteur public ou agent. Les clubs, entraîneurs et la FEBBA ne voient un
+        mineur que si le consentement actif et son périmètre l'autorisent, sous
+        forme de résumé réduit. Un agent ne voit un mineur que via un mandat
+        accepté et ne le découvre jamais par recherche. Une fiche complète
+        d'adulte est réservée au recruteur validé ; pour un mineur, le tuteur doit
+        aussi activer « visible pour les recruteurs ». Aucune coordonnée n'est
+        renvoyée. Le filtre par catégorie d'âge est différé jusqu'à validation
+        FEBBA ; aucun champ `ageCategory` n'est exposé dans ce brouillon.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: position
+          schema: { $ref: '#/components/schemas/PlayerPosition' }
+        - in: query
+          name: level
+          schema: { $ref: '#/components/schemas/PlayerLevel' }
+        - in: query
+          name: city
+          schema:
+            type: string
+            maxLength: 100
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 80
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 20, default: 12 }
+      responses:
+        '200':
+          description: Résumés autorisés par la politique serveur (contrat bloqué).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlayerSearchPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /players/me:
+    get:
+      tags: [Players]
+      operationId: getMyPlayerProfile
+      x-status: PLAN
+      x-implementation-status: CODE PRÉSENT — V7 appliquée sur PostgreSQL 17; tests contrôleur verts; Testcontainers à exécuter en CI
+      summary: Lire son profil joueur
+      description: >-
+        Propriétaire authentifié uniquement (`hasRole('PLAYER')`). Toujours
+        lisible, quel que soit `moderationStatus`. `visibilityStatus` reste
+        `NOT_VISIBLE` et `contactVisible=false` tant que l'éligibilité n'est pas
+        établie. `rejectionReason` et `reviewRequestAllowed` sont renseignés
+        selon l'état de modération. Aucune date de naissance, catégorie d'âge,
+        coordonnée ou âge en années n'est renvoyée.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Profil privé du propriétaire authentifié.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlayerOwnerView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Players]
+      operationId: updateMyPlayerProfile
+      x-status: PLAN
+      x-implementation-status: CODE PRÉSENT — V7 appliquée sur PostgreSQL 17; tests contrôleur verts; Testcontainers à exécuter en CI
+      summary: Créer ou mettre à jour son profil joueur privé
+      description: >-
+        Le propriétaire peut créer/modifier son profil privé avec `birthDate`
+        (entrée privée, jamais renvoyée), `position`, `level`, `heightCm`,
+        `city`, `bio`, `goals` et l'opt-in `visibilityRequested`. L'opt-in ne
+        rend jamais le profil visible tant que l'éligibilité serveur n'est pas
+        établie. En `HIDDEN`, `APPEAL_REQUESTED`, `UNDER_REVIEW`, `REJECTED` ou
+        `REJECTION_CONFIRMED`, l'écriture est refusée par
+        `409 PLAYER_PROFILE_READ_ONLY` (la lecture reste possible).
+        `ageCategory`, l'âge en années, `contactVisible` et les indicateurs de
+        validation ne sont pas acceptés.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlayerOwnerUpdate' }
+      responses:
+        '200':
+          description: Profil propriétaire mis à jour.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlayerOwnerView' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Profil en état de modération non modifiable (lecture seule).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /players/me/review-requests:
+    post:
+      tags: [Players]
+      operationId: requestPlayerProfileReview
+      x-status: PLAN
+      x-implementation-status: CODE PRÉSENT — V7 appliquée sur PostgreSQL 17; tests contrôleur verts; Testcontainers à exécuter en CI
+      summary: Demander le réexamen d'un profil HIDDEN ou REJECTED
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 1000 }
+      responses:
+        '200':
+          description: Appel enregistré ; profil placé en `APPEAL_REQUESTED`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModerationResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Le profil n'est pas `HIDDEN`/`REJECTED` ou un appel est déjà ouvert.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /players/{playerId}:
+    get:
+      tags: [Players]
+      operationId: getPlayerProfile
+      x-status: BLOCKED
+      x-implementation-status: NON EXÉCUTÉ
+      x-blocked-by:
+        - validation FEBBA des catégories d'âge et de la règle de saison
+        - revue FEBBA/juridique des règles d'accès aux mineurs
+        - correspondance de rôles validés et permissions détaillées club/coach/FEBBA
+      summary: Lire un profil joueur selon le rôle autorisé
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: playerId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: >-
+            Une seule projection dédiée au rôle est renvoyée. Aucun DTO ne
+            contient de champ hors de sa liste blanche. Pour un mineur, le
+            profil complet par un recruteur exige l'option du tuteur et un
+            recruteur validé.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/PlayerPublicSummary'
+                  - $ref: '#/components/schemas/PlayerAuthorizedSummary'
+                  - $ref: '#/components/schemas/PlayerOwnerView'
+                  - $ref: '#/components/schemas/PlayerGuardianView'
+                  - $ref: '#/components/schemas/PlayerRecruiterView'
+                discriminator:
+                  propertyName: viewType
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Profil absent ou non visible pour cet acteur. }
+  /players/me/portfolio/uploads:
+    post:
+      tags: [Players]
+      operationId: createPortfolioUpload
+      x-status: BLOCKED
+      x-implementation-status: NON EXÉCUTÉ
+      x-blocked-by:
+        - confirmation FEBBA/PM des plafonds proposés
+        - confirmation des formats vidéo MP4/WebM
+        - intégration Cloudinary et contrôle EXIF/GPS
+      summary: Créer une autorisation d'upload signé vers Cloudinary
+      description: >-
+        Uniquement pour le propriétaire authentifié. Le serveur émet une
+        autorisation courte après contrôle des limites proposées (à confirmer) ;
+        ne jamais accepter une URL Cloudinary client comme preuve de propriété.
+        MIME photo proposé : image/jpeg, image/png, image/webp. MIME vidéo
+        proposé : video/mp4 ou video/webm (à confirmer). Si `visibilityStatus`
+        vaut `NOT_VISIBLE`, seul `visibility=PRIVATE` est autorisé. Si
+        `REJECTED`, aucun upload n'est autorisé.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortfolioUploadRequest' }
+      responses:
+        '201':
+          description: Autorisation signée à durée limitée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortfolioUploadAuthorization' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { description: Média au-dessus du plafond décidé. }
+  /players/me/portfolio/{mediaId}/complete:
+    post:
+      tags: [Players]
+      operationId: completePortfolioUpload
+      x-status: BLOCKED
+      x-implementation-status: NON EXÉCUTÉ
+      x-blocked-by:
+        - confirmation FEBBA/PM des formats vidéo et plafonds
+        - intégration Cloudinary et vérification du type réel
+        - suppression EXIF/GPS et canal de signalement/modération
+      summary: Finaliser un upload après vérification serveur
+      description: >-
+        Le serveur vérifie avec Cloudinary la propriété, le type réel, la taille
+        et la durée. L'EXIF/GPS est supprimé avant publication. La modération et
+        les signalements passent par ADMIN FEBBA avec MFA, via le canal de
+        modération des profils. Les limites numériques restent à confirmer
+        FEBBA/PM.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: mediaId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PortfolioUploadCompletion' }
+      responses:
+        '200':
+          description: Média vérifié et ajouté au portfolio.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortfolioItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Upload absent ou n'appartenant pas au joueur. }
+  /players/me/portfolio/{mediaId}:
+    delete:
+      tags: [Players]
+      operationId: deletePortfolioItem
+      x-status: BLOCKED
+      x-implementation-status: NON EXÉCUTÉ
+      x-blocked-by:
+        - confirmation FEBBA/PM des limites proposées et des formats vidéo
+        - intégration Cloudinary et flux d'invalidation de ressource
+        - revue du flux de signalement/modération par ADMIN FEBBA MFA
+      summary: Supprimer un élément de son portfolio
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: mediaId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Média supprimé et ressource Cloudinary invalidée. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Média absent ou ne faisant pas partie du portfolio du joueur. }
+  /admin/players/{playerId}/hide:
+    post:
+      tags: [Players]
+      operationId: hidePlayerProfile
+      x-status: PLAN
+      x-requires-mfa: true
+      x-implementation-status: CODE PRÉSENT — autorité MFA_AUTHENTICATED; V7 appliquée sur PostgreSQL 17; Testcontainers à exécuter en CI
+      summary: Masquer temporairement un profil joueur
+      description: >-
+        Réservé à `ROLE_ADMIN` avec `MFA_AUTHENTICATED` (claim JWT
+        `mfa_verified=true`, obtenu après vérification MFA). Sans MFA, réponse
+        403 `MFA_REQUIRED`. `HIDDEN` désactive immédiatement la visibilité et
+        impose un réexamen. Transition autorisée depuis `PUBLISHED` ou
+        `REINSTATED` seulement. Le motif, l'acteur et l'horodatage sont audités.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: playerId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModerationReason' }
+      responses:
+        '200':
+          description: Profil placé en `HIDDEN`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModerationResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOrMfaRequired' }
+        '409':
+          description: Transition interdite depuis l'état actuel.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /admin/players/{playerId}/reject:
+    post:
+      tags: [Players]
+      operationId: rejectPlayerProfile
+      x-status: PLAN
+      x-requires-mfa: true
+      x-implementation-status: CODE PRÉSENT — autorité MFA_AUTHENTICATED; V7 appliquée sur PostgreSQL 17; Testcontainers à exécuter en CI
+      summary: Rejeter un profil joueur
+      description: >-
+        Réservé à `ROLE_ADMIN` avec `MFA_AUTHENTICATED`. Sans MFA, réponse 403
+        `MFA_REQUIRED`. L'appel éventuel est traité par un second ADMIN distinct
+        de l'auteur de la décision initiale. Audit append-only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: playerId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModerationReason' }
+      responses:
+        '200':
+          description: Profil placé en `REJECTED`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModerationResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOrMfaRequired' }
+        '409':
+          description: Transition interdite depuis l'état actuel.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /admin/players/{playerId}/appeal-review:
+    post:
+      tags: [Players]
+      operationId: startPlayerAppealReview
+      x-status: PLAN
+      x-requires-mfa: true
+      x-implementation-status: CODE PRÉSENT — autorité MFA_AUTHENTICATED; V7 appliquée sur PostgreSQL 17; Testcontainers à exécuter en CI
+      summary: Prendre en charge un appel comme second ADMIN
+      description: >-
+        Réservé à un ADMIN avec MFA, différent de l'ADMIN ayant masqué/rejeté
+        le profil. Place `APPEAL_REQUESTED` en `UNDER_REVIEW`. Sinon 409
+        `APPEAL_REVIEWER_MUST_DIFFER`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: playerId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ModerationReason' }
+      responses:
+        '200':
+          description: Appel placé en `UNDER_REVIEW` par un ADMIN distinct.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModerationResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOrMfaRequired' }
+        '409':
+          description: Le réviseur est l'auteur initial ou l'état n'est pas `APPEAL_REQUESTED`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /admin/players/{playerId}/appeal-decision:
+    post:
+      tags: [Players]
+      operationId: decidePlayerAppeal
+      x-status: PLAN
+      x-requires-mfa: true
+      x-implementation-status: CODE PRÉSENT — autorité MFA_AUTHENTICATED; V7 appliquée sur PostgreSQL 17; Testcontainers à exécuter en CI
+      summary: Conclure l'appel joueur
+      description: >-
+        Réservé à l'ADMIN avec MFA qui a pris en charge l'appel. Aboutit à
+        `REINSTATED` ou `REJECTION_CONFIRMED`. Audit append-only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: playerId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppealDecisionRequest' }
+      responses:
+        '200':
+          description: Appel conclu par `REINSTATED` ou `REJECTION_CONFIRMED`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ModerationResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOrMfaRequired' }
+        '409':
+          description: Seul le second ADMIN chargé de cet appel peut le conclure.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /players/{playerId}/contact-requests:
+    post:
+      tags: [Players]
+      operationId: createPlayerContactRequest
+      x-status: PLANNED
+      x-implementation-status: NON EXÉCUTÉ — Étape 7
+      x-blocked-by:
+        - limites de débit et taille maximale des messages
+        - signalement, blocage et détection des coordonnées dans les messages
+        - livraison de la messagerie sécurisée de l'Étape 7
+      summary: Demander une mise en relation contrôlée avec un joueur
+      description: >-
+        `contactVisible=true` signifie que la politique serveur autorise une
+        demande de contact contrôlée ; aucune coordonnée n'est retournée. Pour
+        un mineur, la demande est adressée au tuteur et journalisée dans
+        `minor_access_logs`. Le champ `contactVisible` est conservé dans cette
+        version ; l'alias `contactRequestAllowed` ne pourra être ajouté que dans
+        une version contractuelle ultérieure.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: playerId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message]
+              properties:
+                message: { type: string, description: Longueur maximale à définir à l'Étape 7. }
+      responses:
+        '202': { description: Demande créée et routée au joueur adulte ou au tuteur du mineur. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Joueur absent ou non visible pour l'acteur. }
+        '429': { description: Limite de débit dépassée ; politique à préciser à l'Étape 7. }
+  /guardian/invitations:
+    post:
+      tags: [Guardians]
+      operationId: inviteGuardian
+      x-status: PLAN
+      x-implementation-status: CODE PRÉSENT sur origin/dev — invitations désactivées par défaut (503); Testcontainers à exécuter en CI
+      summary: Inviter un tuteur pour un joueur mineur
+      description: >-
+        Route exposée sur `origin/dev`. Nécessite un compte `PLAYER`. Crée une
+        invitation à usage unique (TTL 48 h, jeton persisté haché) pour un
+        e-mail cible. Réponse 201 `{invitedEmail, expiresAt}`. Limite de
+        2 tuteurs actifs ; toute invitation non acceptée précédente pour le
+        même e-mail est révoquée. Si `GUARDIAN_INVITATIONS_ENABLED=false`
+        (défaut), renvoie 503 `GUARDIAN_INVITATIONS_DISABLED`. L'adaptateur
+        actuel journalise sans jeton brut et aucun prestataire e-mail réel n'est
+        branché.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GuardianInvitationRequest' }
+      responses:
+        '201':
+          description: Invitation enregistrée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GuardianInvitationCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Limite de 2 tuteurs actifs atteinte (`MAX_GUARDIANS_REACHED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '503':
+          description: Invitations désactivées (`GUARDIAN_INVITATIONS_DISABLED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /consent/accept:
+    post:
+      tags: [Guardians]
+      operationId: acceptGuardianInvitation
+      x-status: PLAN
+      x-implementation-status: CODE PRÉSENT sur origin/dev; tests contrôleur verts; Testcontainers à exécuter en CI
+      summary: Accepter une invitation tuteur et enregistrer le consentement
+      description: >-
+        Route exposée sur `origin/dev`. Nécessite un compte `GUARDIAN` dont
+        l'e-mail vérifié correspond à l'e-mail invité. Le jeton est fourni dans
+        le corps POST, à usage unique et non expiré (TTL 48 h). En cas de succès,
+        enregistre le lien actif, un consentement `GRANTED` versionné et active
+        `discoverable` sur le profil joueur (sans rendre le profil public tant
+        que la politique serveur ne l'autorise pas). Limite de 2 tuteurs actifs.
+        Les jetons invalides/expirés/cible incorrecte renvoient la même erreur
+        400 `INVALID_OR_EXPIRED_INVITATION`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GuardianInvitationAcceptance' }
+      responses:
+        '200':
+          description: Consentement accordé et lien actif enregistré.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GuardianConsentRecord' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Version de consentement invalide (`CONSENT_VERSION_MISMATCH`) ou limite de 2 tuteurs atteinte (`MAX_GUARDIANS_REACHED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '429': { description: Limite de requêtes dépassée. }
+  /guardian/consents/{playerId}/revoke:
+    post:
+      tags: [Guardians]
+      operationId: revokeGuardianConsent
+      x-status: PLAN
+      x-implementation-status: CODE PRÉSENT sur origin/dev; tests contrôleur verts; Testcontainers à exécuter en CI
+      summary: Révoquer son consentement tuteur pour un joueur
+      description: >-
+        Route exposée sur `origin/dev`. Nécessite un compte `GUARDIAN` ayant un
+        lien actif avec ce joueur. Révoque tous ses consentements `GRANTED` et
+        son lien actif ; si plus aucun consentement actif ne subsiste, remet
+        `discoverable=false`. Enregistre un enregistrement `REVOKED` audité.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: playerId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Consentement révoqué.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GuardianConsentRecord' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Lien tuteur actif absent (`GUARDIAN_LINK_NOT_FOUND`) ou rôle incorrect.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /guardian/consents:
+    get:
+      tags: [Guardians]
+      operationId: listGuardianConsents
+      x-status: PLAN
+      x-implementation-status: CODE PRÉSENT sur origin/dev; tests contrôleur verts; Testcontainers à exécuter en CI
+      summary: Lister ses consentements tuteur ou ses consentements de joueur
+      description: >-
+        Route exposée sur `origin/dev`. Accessible aux `PLAYER` (consentements
+        où le compte est le joueur) et aux `GUARDIAN` (consentements où le
+        compte est le tuteur). Pagination bornée (`page`, `size`, `sort` :
+        `grantedAt` ou `status`).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 0, default: 0 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - in: query
+          name: sort
+          schema: { type: string, default: grantedAt,desc }
+      responses:
+        '200':
+          description: Page de consentements du compte courant.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [content, page, size, totalElements, totalPages]
+                properties:
+                  content:
+                    type: array
+                    items: { $ref: '#/components/schemas/GuardianConsentRecord' }
+                  page: { type: integer, minimum: 0 }
+                  size: { type: integer, minimum: 1, maximum: 100 }
+                  totalElements: { type: integer, minimum: 0 }
+                  totalPages: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /players/{playerId}/privacy-preview:
+    get:
+      tags: [Players]
+      operationId: previewPlayerPrivacy
+      x-status: PLAN
+      x-implementation-status: CODE PRÉSENT sur origin/dev; tests contrôleur verts; Testcontainers à exécuter en CI
+      summary: Prévisualiser un profil filtré selon la politique mineur
+      description: >-
+        Route exposée sur `origin/dev`. Retourne une projection filtrée sans
+        coordonnée privée ni âge en années/catégorie. Accès selon la politique
+        serveur : propriétaire, ADMIN `APPROVED`, tuteur actif lié, ou pour un
+        mineur : club/entraîneur `APPROVED` lorsque consentement actif et
+        découvrabilité activée. Les agents sont refusés par défaut sur les
+        profils mineurs. Un accès à un mineur par un tiers est journalisé dans
+        `minor_access_logs`.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: playerId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Projection filtrée du profil.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MinorSafeProfileView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Profil privé/restreint (`MINOR_PROFILE_RESTRICTED`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '404':
+          description: Joueur introuvable (`PLAYER_NOT_FOUND`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /guardians/players/{playerId}/disputes:
+    post:
+      tags: [Guardians]
+      operationId: reportGuardianConsentDispute
+      x-status: BLOCKED
+      x-implementation-status: NON IMPLÉMENTÉ — route absente sur origin/dev
+      x-blocked-by:
+        - procédure FEBBA de saisine, notification et arbitrage des désaccords
+        - modèle de périmètre de visibilité et de verrouillage associé
+      summary: Signaler un désaccord de consentement (non implémenté)
+      description: >-
+        Emplacement réservé au signalement d'un désaccord par un tuteur lié.
+        Aucune route, table ni transition correspondante n'est implémentée sur
+        `origin/dev`. Un désaccord devrait fermer l'accès jusqu'à arbitrage
+        FEBBA, sans endpoint de levée automatique.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: playerId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GuardianDisputeRequest' }
+      responses:
+        '202': { description: Désaccord enregistré ; accès immédiatement fermé. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /players/me/guardian-disputes:
+    post:
+      tags: [Guardians]
+      operationId: reportPlayerGuardianDispute
+      x-status: BLOCKED
+      x-implementation-status: NON IMPLÉMENTÉ — route absente sur origin/dev
+      x-blocked-by:
+        - procédure FEBBA de saisine, notification et arbitrage des désaccords
+      summary: Signaler un désaccord avec un tuteur (non implémenté)
+      description: >-
+        Emplacement réservé au signalement par le joueur. Non implémenté sur
+        `origin/dev`.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GuardianDisputeRequest' }
+      responses:
+        '202': { description: Désaccord enregistré ; accès tuteur fermé. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: Requête invalide.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Unauthorized:
+      description: Authentification requise ou invalide.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Forbidden:
+      description: Acteur authentifié sans autorisation pour cette opération.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    ForbiddenOrMfaRequired:
+      description: >-
+        Acteur authentifié sans autorisation, ou ADMIN sans session MFA
+        établie (`code: MFA_REQUIRED`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+  schemas:
+    ApiError:
+      type: object
+      additionalProperties: false
+      required: [status, code]
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        timestamp: { type: string, format: date-time }
+        violations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+    PlayerPosition:
+      type: string
+      enum: [POINT_GUARD, SHOOTING_GUARD, SMALL_FORWARD, POWER_FORWARD, CENTER]
+    PlayerLevel:
+      type: string
+      enum: [DEBUTANT, INTERMEDIAIRE, AVANCE, SEMI_PRO, PRO]
+    PlayerSearchPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content:
+          type: array
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/PlayerPublicSummary'
+              - $ref: '#/components/schemas/PlayerAuthorizedSummary'
+              - $ref: '#/components/schemas/PlayerRecruiterSummary'
+        page: { type: integer, minimum: 0 }
+        size: { type: integer, minimum: 1, maximum: 20 }
+        totalElements: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+    PlayerPublicSummary:
+      type: object
+      additionalProperties: false
+      required: [viewType, id, displayName, position, level, contactVisible]
+      properties:
+        viewType: { const: public }
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        position: { $ref: '#/components/schemas/PlayerPosition' }
+        level: { $ref: '#/components/schemas/PlayerLevel' }
+        city: { type: string }
+        contactVisible: { $ref: '#/components/schemas/ContactVisible' }
+    PlayerRecruiterSummary:
+      type: object
+      additionalProperties: false
+      required: [viewType, id, displayName, position, level, contactVisible]
+      properties:
+        viewType: { const: recruiterSummary }
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        position: { $ref: '#/components/schemas/PlayerPosition' }
+        level: { $ref: '#/components/schemas/PlayerLevel' }
+        city: { type: string }
+        contactVisible: { $ref: '#/components/schemas/ContactVisible' }
+    PlayerAuthorizedSummary:
+      type: object
+      additionalProperties: false
+      required: [viewType, id, displayName, position, contactVisible]
+      properties:
+        viewType: { const: authorizedSummary }
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        position: { $ref: '#/components/schemas/PlayerPosition' }
+        contactVisible: { $ref: '#/components/schemas/ContactVisible' }
+    PlayerOwnerView:
+      type: object
+      additionalProperties: false
+      required: [viewType, id, displayName, visibilityStatus, accountValidationStatus, moderationStatus, visibilityBlockers, emailVerified, contactVisible, visibilityRequested]
+      properties:
+        viewType: { const: owner }
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        visibilityStatus: { $ref: '#/components/schemas/VisibilityStatus' }
+        accountValidationStatus: { type: string, enum: [PENDING, APPROVED, REJECTED] }
+        moderationStatus: { $ref: '#/components/schemas/PlayerModerationStatus' }
+        visibilityBlockers:
+          type: array
+          items: { $ref: '#/components/schemas/PlayerVisibilityBlocker' }
+        emailVerified: { type: boolean }
+        rejectionReason: { type: [string, 'null'], description: Présent pendant les états HIDDEN, APPEAL_REQUESTED, UNDER_REVIEW, REJECTED ou REJECTION_CONFIRMED. }
+        reviewRequestAllowed: { type: boolean, description: Vrai seulement en HIDDEN ou REJECTED. }
+        contactVisible: { $ref: '#/components/schemas/ContactVisible' }
+        visibilityRequested: { type: boolean, description: Opt-in du joueur ; ne publie rien tant que l'éligibilité serveur n'est pas établie. }
+        position:
+          anyOf:
+            - $ref: '#/components/schemas/PlayerPosition'
+            - type: 'null'
+        level:
+          anyOf:
+            - $ref: '#/components/schemas/PlayerLevel'
+            - type: 'null'
+        heightCm: { type: [integer, 'null'], minimum: 80, maximum: 260 }
+        city: { type: [string, 'null'] }
+        bio: { type: [string, 'null'], maxLength: 2000 }
+        goals:
+          type: array
+          items: { type: string, maxLength: 160 }
+    PlayerGuardianView:
+      type: object
+      additionalProperties: false
+      description: Projection future (non exposée par `privacy-preview`) ; champs soumis à revue FEBBA/juridique.
+      required: [viewType, id, displayName, contactVisible, consentActive, recruiterVisibilityEnabled]
+      properties:
+        viewType: { const: guardian }
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        contactVisible: { $ref: '#/components/schemas/ContactVisible' }
+        visibilityScope:
+          type: array
+          items: { $ref: '#/components/schemas/VisibilityScope' }
+        recruiterVisibilityEnabled: { type: boolean }
+        consentActive: { type: boolean }
+        position: { $ref: '#/components/schemas/PlayerPosition' }
+        level: { $ref: '#/components/schemas/PlayerLevel' }
+        heightCm: { type: [integer, 'null'], minimum: 80, maximum: 260 }
+        city: { type: string }
+        bio: { type: string, maxLength: 2000 }
+        goals:
+          type: array
+          items: { type: string, maxLength: 160 }
+        portfolio:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/PortfolioItem' }
+    PlayerRecruiterView:
+      type: object
+      additionalProperties: false
+      description: Projection future soumise à validation FEBBA ; aucune coordonnée, aucune catégorie d'âge tant qu'elle n'est pas validée.
+      required: [viewType, id, displayName, position, level, contactVisible]
+      properties:
+        viewType: { const: recruiter }
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        position: { $ref: '#/components/schemas/PlayerPosition' }
+        level: { $ref: '#/components/schemas/PlayerLevel' }
+        city: { type: string }
+        heightCm: { type: [integer, 'null'], minimum: 80, maximum: 260 }
+        bio: { type: string, maxLength: 2000 }
+        contactVisible: { $ref: '#/components/schemas/ContactVisible' }
+        goals:
+          type: array
+          items: { type: string, maxLength: 160 }
+        portfolio:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/PortfolioItem' }
+    PlayerOwnerUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        birthDate: { type: [string, 'null'], format: date, writeOnly: true, description: Date déclarée par le joueur, provisoirement suffisante ; jamais renvoyée. Âge et catégorie calculés côté serveur après validation de la date de référence. Inconnue ou non confirmée signifie profil non visible. }
+        position:
+          anyOf:
+            - $ref: '#/components/schemas/PlayerPosition'
+            - type: 'null'
+        level:
+          anyOf:
+            - $ref: '#/components/schemas/PlayerLevel'
+            - type: 'null'
+        heightCm: { type: [integer, 'null'], minimum: 80, maximum: 260 }
+        city: { type: [string, 'null'], maxLength: 100 }
+        bio: { type: [string, 'null'], maxLength: 2000 }
+        goals:
+          type: array
+          maxItems: 5
+          items: { type: string, maxLength: 160 }
+        visibilityRequested: { type: boolean, description: Demande d'opt-in seulement ; n'accorde aucune visibilité à elle seule. }
+      description: >-
+        N'accepte ni âge en années, ni catégorie d'âge, ni contactVisible, ni
+        indicateur de validation ou statistique vérifiée. `birthDate` est un
+        champ d'entrée privé, jamais exposé dans une réponse. La date déclarée
+        suffit provisoirement ; l'âge inconnu ou non confirmé reste invisible.
+        Une preuve documentaire FEBBA et un indicateur « âge vérifié » pourront
+        être ajoutés sans casser ce contrat. Les catégories et la date de
+        référence doivent être confirmées FEBBA/PM avant toute visibilité ou
+        recherche concernée.
+    ContactVisible:
+      type: boolean
+      description: >-
+        Décidé par le serveur. true signifie que la politique autorise une
+        demande de contact contrôlée ; ce champ ne signifie jamais que des
+        coordonnées sont renvoyées. Pour un mineur, la demande est adressée au
+        tuteur et journalisée dans minor_access_logs. Jusqu'à l'Étape 7, ce
+        booléen est un indicateur de politique uniquement ; l'endpoint de
+        demande de contact reste planifié.
+    VisibilityStatus:
+      type: string
+      enum: [NOT_VISIBLE, VISIBLE]
+      description: >-
+        NOT_VISIBLE = conditions serveur de visibilité non établies ; VISIBLE
+        correspond à PUBLISHED/REINSTATED et ne sera renvoyé qu'après opt-in et
+        éligibilité. Le statut de modération est exposé séparément. Dans
+        l'implémentation actuelle, VISIBLE n'est jamais renvoyé car l'éligibilité
+        dépend de règles d'âge non encore validées FEBBA.
+    PlayerModerationStatus:
+      type: string
+      enum: [PUBLISHED, HIDDEN, APPEAL_REQUESTED, UNDER_REVIEW, REJECTED, REINSTATED, REJECTION_CONFIRMED]
+      description: HIDDEN masque immédiatement le profil ; l'appel suit HIDDEN/REJECTED -> APPEAL_REQUESTED -> UNDER_REVIEW -> REINSTATED/REJECTION_CONFIRMED.
+    ModerationReason:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    AppealDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [decision, reason]
+      properties:
+        decision: { type: string, enum: [REINSTATE, CONFIRM_REJECTION] }
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    ModerationResult:
+      type: object
+      additionalProperties: false
+      required: [moderationStatus]
+      properties:
+        moderationStatus: { $ref: '#/components/schemas/PlayerModerationStatus' }
+    PlayerVisibilityBlocker:
+      type: string
+      enum: [EMAIL_VERIFICATION_REQUIRED, GUARDIAN_CONSENT_REQUIRED, VISIBILITY_ELIGIBILITY_NOT_ESTABLISHED]
+    PortfolioVisibility:
+      type: string
+      enum: [PRIVATE, VALIDATED_RECRUITERS, PUBLIC]
+      description: PUBLIC est interdit pour les joueurs mineurs.
+    PortfolioItem:
+      type: object
+      additionalProperties: false
+      required: [id, mediaType, visibility]
+      description: Le portfolio d'un joueur ne peut contenir plus de 10 éléments.
+      properties:
+        id: { type: string, format: uuid }
+        mediaType: { type: string, enum: [PHOTO, VIDEO] }
+        visibility: { $ref: '#/components/schemas/PortfolioVisibility' }
+        durationSeconds: { type: integer, minimum: 1, maximum: 60 }
+        url: { type: string, format: uri, description: URL de lecture signée ou contrôlée ; durée et mécanisme à confirmer. }
+    PortfolioUploadRequest:
+      oneOf:
+        - $ref: '#/components/schemas/PhotoUploadRequest'
+        - $ref: '#/components/schemas/VideoUploadRequest'
+    PhotoUploadRequest:
+      type: object
+      additionalProperties: false
+      required: [mediaType, contentType, sizeBytes, visibility]
+      properties:
+        mediaType: { const: PHOTO }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/webp], description: Formats photo décidés. }
+        sizeBytes: { type: integer, minimum: 1, maximum: 5000000 }
+        visibility: { $ref: '#/components/schemas/PortfolioVisibility' }
+    VideoUploadRequest:
+      type: object
+      additionalProperties: false
+      required: [mediaType, contentType, sizeBytes, durationSeconds, visibility]
+      properties:
+        mediaType: { const: VIDEO }
+        contentType: { type: string, enum: [video/mp4, video/webm], description: Formats vidéo proposés, à confirmer FEBBA/PM. }
+        sizeBytes: { type: integer, minimum: 1, maximum: 50000000 }
+        durationSeconds: { type: integer, minimum: 1, maximum: 60 }
+        visibility: { $ref: '#/components/schemas/PortfolioVisibility' }
+    PortfolioUploadCompletion:
+      type: object
+      additionalProperties: false
+      required: [providerAssetId]
+      properties:
+        providerAssetId: { type: string, maxLength: 255 }
+    PortfolioUploadAuthorization:
+      type: object
+      additionalProperties: false
+      required: [mediaId, uploadUrl, expiresAt, signature]
+      properties:
+        mediaId: { type: string, format: uuid }
+        uploadUrl: { type: string, format: uri, writeOnly: true }
+        expiresAt: { type: string, format: date-time }
+        signature: { type: string, writeOnly: true }
+    VisibilityScope:
+      type: string
+      enum: [VALIDATED_CLUBS, VALIDATED_COACHES, FEBBA, VALIDATED_RECRUITERS]
+      description: Valeurs et correspondance de rôles à confirmer par la matrice de champs.
+    GuardianInvitationRequest:
+      type: object
+      additionalProperties: false
+      required: [invitedEmail]
+      properties:
+        invitedEmail: { type: string, format: email, maxLength: 254 }
+    GuardianInvitationCreated:
+      type: object
+      additionalProperties: false
+      required: [invitedEmail, expiresAt]
+      properties:
+        invitedEmail: { type: string, format: email }
+        expiresAt: { type: string, format: date-time }
+    GuardianInvitationAcceptance:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token: { type: string, minLength: 1, maxLength: 256, writeOnly: true }
+        consentVersion: { type: string, maxLength: 32, description: Version du texte de consentement ; défaut `v1.0`. }
+        relationship: { type: string, enum: [PARENT, LEGAL_GUARDIAN] }
+    GuardianConsentRecord:
+      type: object
+      additionalProperties: false
+      required: [id, playerAccountId, guardianAccountId, consentVersion, status, grantedAt]
+      properties:
+        id: { type: string, format: uuid }
+        playerAccountId: { type: string, format: uuid }
+        guardianAccountId: { type: string, format: uuid }
+        consentVersion: { type: string }
+        status: { type: string, enum: [GRANTED, REVOKED] }
+        grantedAt: { type: string, format: date-time }
+        revokedAt: { type: [string, 'null'], format: date-time }
+    GuardianDisputeRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 1000 }
+    MinorSafeProfileView:
+      type: object
+      additionalProperties: false
+      required: [playerId, fullName, city, position, level, isMinor, discoverable, contactVisible]
+      properties:
+        playerId: { type: string, format: uuid }
+        fullName: { type: string }
+        city: { type: string }
+        position: { $ref: '#/components/schemas/PlayerPosition' }
+        level: { $ref: '#/components/schemas/PlayerLevel' }
+        isMinor: { type: boolean }
+        discoverable: { type: boolean }
+        contactVisible: { $ref: '#/components/schemas/ContactVisible' }

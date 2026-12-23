@@ -1,3 +1,5 @@
+import type { AccountValidationStatus } from './auth.contract';
+
 /**
  * @status PLAN
  */
@@ -6,6 +8,64 @@ export type PlayerPosition =
 
 export type PlayerLevel = 'DEBUTANT' | 'INTERMEDIAIRE' | 'AVANCE' | 'SEMI_PRO' | 'PRO';
 
+export type VisibilityStatus = 'NOT_VISIBLE' | 'VISIBLE';
+
+export type PlayerModerationStatus =
+  | 'PUBLISHED'
+  | 'HIDDEN'
+  | 'APPEAL_REQUESTED'
+  | 'UNDER_REVIEW'
+  | 'REJECTED'
+  | 'REINSTATED'
+  | 'REJECTION_CONFIRMED';
+
+export type PlayerVisibilityBlocker =
+  | 'EMAIL_VERIFICATION_REQUIRED'
+  | 'GUARDIAN_CONSENT_REQUIRED'
+  | 'VISIBILITY_ELIGIBILITY_NOT_ESTABLISHED';
+
+export interface PlayerOwnerProfile {
+  viewType: 'owner';
+  id: string;
+  displayName: string;
+  visibilityStatus: VisibilityStatus;
+  accountValidationStatus: AccountValidationStatus;
+  moderationStatus: PlayerModerationStatus;
+  visibilityBlockers: PlayerVisibilityBlocker[];
+  emailVerified: boolean;
+  rejectionReason: string | null;
+  reviewRequestAllowed: boolean;
+  contactVisible: boolean;
+  visibilityRequested: boolean;
+  position: PlayerPosition | null;
+  level: PlayerLevel | null;
+  heightCm: number | null;
+  city: string | null;
+  bio: string | null;
+  goals: string[];
+}
+
+export interface PlayerOwnerUpdate {
+  /** Date déclarée privée (YYYY-MM-DD), jamais renvoyée par l'API. */
+  birthDate?: string | null;
+  position: PlayerPosition | null;
+  level: PlayerLevel | null;
+  heightCm: number | null;
+  city: string | null;
+  bio: string | null;
+  visibilityRequested: boolean;
+  goals: string[];
+}
+
+export interface PlayerReviewRequest {
+  reason: string;
+}
+
+export interface ModerationResult {
+  moderationStatus: PlayerModerationStatus;
+}
+
+// Legacy showcase mocks — les endpoints publics recherche/détail sont bloqués.
 export interface PlayerSummary {
   id: string;
   fullName: string;
@@ -46,4 +106,5 @@ export const PLAYER_ENDPOINTS = {
   list: '/players',
   detail: (id: string) => `/players/${id}`,
   me: '/players/me',
+  meReviewRequests: '/players/me/review-requests',
 } as const;

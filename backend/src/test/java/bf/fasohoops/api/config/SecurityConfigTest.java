@@ -134,4 +134,19 @@ class SecurityConfigTest {
         assertFalse(pendingAuthorities.stream().anyMatch(authority -> authority.getAuthority().equals("ACCOUNT_APPROVED")));
         assertTrue(approvedAuthorities.stream().anyMatch(authority -> authority.getAuthority().equals("ACCOUNT_APPROVED")));
     }
+
+    @Test
+    @DisplayName("Only a verified MFA claim grants the moderation authority")
+    void verifiedMfaBecomesAnExplicitAuthority() {
+        var converter = new SecurityConfig().jwtAuthenticationConverter();
+        var unverified = Jwt.withTokenValue("unverified-token").header("alg", "none")
+                .claim("role", "ADMIN").claim("mfa_verified", false).build();
+        var verified = Jwt.withTokenValue("verified-token").header("alg", "none")
+                .claim("role", "ADMIN").claim("mfa_verified", true).build();
+
+        assertFalse(converter.convert(unverified).getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("MFA_AUTHENTICATED")));
+        assertTrue(converter.convert(verified).getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("MFA_AUTHENTICATED")));
+    }
 }
