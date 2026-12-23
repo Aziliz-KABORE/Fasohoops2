@@ -9,10 +9,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.http.HttpHeaders;
 import jakarta.servlet.http.Cookie;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -115,5 +117,21 @@ class SecurityConfigTest {
                         "http://localhost:3000"))
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS,
                         org.hamcrest.Matchers.containsString("X-XSRF-TOKEN")));
+    }
+
+    @Test
+    @DisplayName("Only APPROVED accounts receive the backend approval authority")
+    void approvalStatusBecomesAnExplicitAuthority() {
+        var converter = new SecurityConfig().jwtAuthenticationConverter();
+        var pending = Jwt.withTokenValue("pending-token").header("alg", "none")
+                .claim("role", "CLUB").claim("validationStatus", "PENDING").build();
+        var approved = Jwt.withTokenValue("approved-token").header("alg", "none")
+                .claim("role", "CLUB").claim("validationStatus", "APPROVED").build();
+
+        var pendingAuthorities = converter.convert(pending).getAuthorities();
+        var approvedAuthorities = converter.convert(approved).getAuthorities();
+
+        assertFalse(pendingAuthorities.stream().anyMatch(authority -> authority.getAuthority().equals("ACCOUNT_APPROVED")));
+        assertTrue(approvedAuthorities.stream().anyMatch(authority -> authority.getAuthority().equals("ACCOUNT_APPROVED")));
     }
 }

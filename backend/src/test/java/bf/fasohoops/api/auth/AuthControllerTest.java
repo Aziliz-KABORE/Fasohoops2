@@ -25,6 +25,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(AuthController.class)
 @Import({SecurityConfig.class, CorsConfig.class, JwtConfig.class, GlobalExceptionHandler.class, AuthControllerTest.StubConfig.class})
+@org.springframework.test.context.TestPropertySource(properties = {
+        "app.security.jwt.secret=test-only-signing-secret-at-least-32-bytes-long"
+})
 class AuthControllerTest {
 
     @Autowired MockMvc mvc;
