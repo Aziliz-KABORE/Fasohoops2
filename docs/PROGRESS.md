@@ -96,4 +96,4 @@ Testcontainers 1.21.4 is in `backend/pom.xml`. The Docker 29 compatibility concl
 
 ## Phase gate
 
-Phase A1 is **verified** from PR #29 CI evidence. Phase A2 remains **in progress** pending its PR CI, integration verification, and remaining acceptance criteria.
+Phase A1 is **verified** from PR #29 CI evidence (2026-12-18), and Phase A2 (Étape 1 — Identité & Auth) is **verified** from PR #30 CI evidence (`dbd202e`, run `50378274701`, 5/5 checks verts, 2026-12-18). Étape 2 (D Guardian) and Étape 3 (B Players) are **in progress** and remain non validées : Testcontainers et CI de la PR respectivement en attente, validations FEBBA/PM requises avant recherche/détail publics, portfolio, contact et `ageCategory`. Aucune phase suivante ne démarre sans le `OK` du propriétaire.
