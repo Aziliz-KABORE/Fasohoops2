@@ -1,6 +1,7 @@
 'use client';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import dynamic from 'next/dynamic';
 import {
   createContext,
   useCallback,
@@ -32,6 +33,13 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
     },
   },
+});
+
+const mockWorkerEnabled =
+  process.env.NEXT_PUBLIC_ENABLE_MOCKS === 'true' && process.env.NODE_ENV !== 'production';
+
+const MockWorkerRuntime = dynamic(() => import('@/api/mocks/MockWorkerRuntime'), {
+  ssr: false,
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -119,42 +127,31 @@ export function AppProviders({ children }: { children: ReactNode }) {
 }
 
 function RuntimeSetup({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(!mockWorkerEnabled);
   const [startupFailed, setStartupFailed] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    const prepare = async () => {
-      try {
-        if (
-          process.env.NEXT_PUBLIC_ENABLE_MOCKS === 'true' &&
-          process.env.NODE_ENV !== 'production'
-        ) {
-          const { startMockWorker } = await import('@/api/mocks/browser');
-          await startMockWorker();
-        }
-      } catch (error: unknown) {
-        console.error('[MSW] Failed to start the browser worker.', error);
-        if (active) setStartupFailed(true);
-      } finally {
-        if (active) setReady(true);
-      }
-    };
-
-    void prepare();
-    return () => {
-      active = false;
-    };
+  const handleReady = useCallback(() => {
+    setReady(true);
+  }, []);
+  const handleError = useCallback((error: unknown) => {
+    console.error('[MSW] Failed to start the browser worker.', error);
+    setStartupFailed(true);
   }, []);
 
-  if (startupFailed) {
-    return (
-      <main role="alert" className="mx-auto min-h-screen max-w-xl p-8">
-        Le mode démonstration est indisponible : le service de données mock n’a pas démarré.
-      </main>
-    );
-  }
-
-  if (!ready) return <main aria-busy="true" className="min-h-screen" />;
-  return <AuthProvider>{children}</AuthProvider>;
+  return (
+    <>
+      {mockWorkerEnabled && (
+        <MockWorkerRuntime onReady={handleReady} onError={handleError} />
+      )}
+      {startupFailed ? (
+        <main role="alert" className="mx-auto min-h-screen max-w-xl p-8">
+          Le mode démonstration est indisponible : le service de données mock n’a pas démarré.
+        </main>
+      ) : !ready ? (
+        <main aria-busy="true" className="min-h-screen" />
+      ) : (
+        <AuthProvider>{children}</AuthProvider>
+      )}
+    </>
+  );
 }
