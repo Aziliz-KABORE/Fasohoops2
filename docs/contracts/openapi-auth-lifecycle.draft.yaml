@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FasoHoops.BF — contrat e-mail et MFA
-  version: 0.2.0-draft
+  version: 0.3.0-draft
   description: >-
     Contrat de cycle de vie d'identité réconcilié avec `origin/dev`
     (`642d6d6`) le 2026-12-23. Les routes réellement exposées sont
@@ -10,10 +10,11 @@ info:
     ni `/auth/email-verification/*` ni `/auth/mfa/status` sur cette base).
     L'adaptateur d'e-mail actuel journalise sans jeton brut ; le prestataire
     transactionnel reste à choisir et le contrôle de démarrage SMTP/`APP_BASE_URL`
-    de la décision 17 n'est pas encore implémenté. Les décisions propriétaire
-    du 2026-12-23 prévoient `validationStatus=NOT_APPLICABLE` pour `PLAYER`,
-    `GUARDIAN` et `ADMIN` (décision 26, `docs/product-decisions.md`) ; cette
-    évolution n'est pas encore implémentée dans l'enum, la base ou ce contrat.
+    de la décision 17 n'est pas encore implémenté. La décision propriétaire
+    du 2026-12-23 (décision 26, `docs/product-decisions.md`) est implémentée :
+    `validationStatus=NOT_APPLICABLE` pour `PLAYER`, `GUARDIAN` et `ADMIN` ;
+    `PENDING`/`APPROVED`/`REJECTED` pour `CLUB`, `COACH` et `AGENT`. La
+    migration Flyway V8 impose cette correspondance en base.
 servers:
   - url: /api/v1
 paths:
@@ -277,8 +278,12 @@ components:
         role: { type: string, enum: [PLAYER, COACH, GUARDIAN, CLUB, AGENT, ADMIN] }
         validationStatus:
           type: string
-          enum: [PENDING, APPROVED, REJECTED]
-          description: Valeurs actuelles ; cible NOT_APPLICABLE pour PLAYER/GUARDIAN/ADMIN (décision 26), migration V8 à implémenter.
+          enum: [PENDING, APPROVED, REJECTED, NOT_APPLICABLE]
+          description: >-
+            Décision 26 implémentée : `NOT_APPLICABLE` pour `PLAYER`, `GUARDIAN`
+            et `ADMIN` ; `PENDING`, `APPROVED` ou `REJECTED` pour `CLUB`,
+            `COACH` et `AGENT`. À l'inscription, `CLUB`/`COACH`/`AGENT`
+            démarrent en `PENDING`.
         emailVerified: { type: boolean }
         mfaEnabled: { type: boolean }
     AuthSession:

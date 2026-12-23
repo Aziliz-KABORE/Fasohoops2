@@ -109,7 +109,7 @@ public class SecurityConfig {
             var authorities = new java.util.ArrayList<org.springframework.security.core.GrantedAuthority>();
             String role = jwt.getClaimAsString("role");
             if (role != null) authorities.add(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role));
-            if ("APPROVED".equals(jwt.getClaimAsString("validationStatus"))) {
+            if ("APPROVED".equals(jwt.getClaimAsString("validation_status"))) {
                 authorities.add(new org.springframework.security.core.authority.SimpleGrantedAuthority("ACCOUNT_APPROVED"));
             }
             if (Boolean.TRUE.equals(jwt.getClaimAsBoolean("mfa_verified"))) {

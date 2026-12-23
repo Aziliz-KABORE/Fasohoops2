@@ -19,7 +19,7 @@ const playerUser: AuthUser = {
   email: 'amadou.ouedraogo@fasohoops.bf',
   fullName: 'Amadou Ouédraogo',
   role: 'PLAYER',
-  validationStatus: 'APPROVED',
+  validationStatus: 'NOT_APPLICABLE',
   emailVerified: true,
   mfaEnabled: false,
 };
@@ -29,7 +29,7 @@ const baseProfile: PlayerOwnerProfile = {
   id: 'usr-player-1',
   displayName: 'Amadou Ouédraogo',
   visibilityStatus: 'NOT_VISIBLE',
-  accountValidationStatus: 'APPROVED',
+  accountValidationStatus: 'NOT_APPLICABLE',
   moderationStatus: 'PUBLISHED',
   visibilityBlockers: ['VISIBILITY_ELIGIBILITY_NOT_ESTABLISHED'],
   emailVerified: true,

@@ -73,10 +73,13 @@ public class AuthService {
         passwordPolicy.validate(request.password(), email, request.fullName());
 
         UUID id = UUID.randomUUID();
+        UserRole role = UserRole.valueOf(request.role());
+        ValidationStatus initialStatus = initialValidationStatus(role);
         try {
             jdbc.update(
-                    "INSERT INTO accounts(id,email,password_hash,full_name,role,validation_status,city) VALUES (?,?,?,?,?,'PENDING',?)",
-                    id, email, passwords.encode(request.password()), request.fullName().trim(), request.role(), request.city().trim());
+                    "INSERT INTO accounts(id,email,password_hash,full_name,role,validation_status,city) VALUES (?,?,?,?,?,?,?)",
+                    id, email, passwords.encode(request.password()), request.fullName().trim(), role.name(),
+                    initialStatus.name(), request.city().trim());
         } catch (DuplicateKeyException e) {
             throw new AuthFailure(409, "EMAIL_ALREADY_REGISTERED", "Cette adresse e-mail est déjà utilisée.");
         }
@@ -557,6 +560,14 @@ public class AuthService {
         return role == UserRole.ADMIN || role == UserRole.CLUB;
     }
 
+    /** Décision 26 : les rôles sans validation FEBBA de compte sont NOT_APPLICABLE. */
+    private static ValidationStatus initialValidationStatus(UserRole role) {
+        return switch (role) {
+            case PLAYER, GUARDIAN, ADMIN -> ValidationStatus.NOT_APPLICABLE;
+            case CLUB, COACH, AGENT -> ValidationStatus.PENDING;
+        };
+    }
+
     private static Duration cooldownForFailures(int failures) {
         if (failures < 5) {
             return Duration.ZERO;
@@ -606,7 +617,7 @@ public class AuthService {
     }
 
     public enum UserRole { PLAYER, COACH, GUARDIAN, CLUB, AGENT, ADMIN }
-    public enum ValidationStatus { PENDING, APPROVED, REJECTED }
+    public enum ValidationStatus { PENDING, APPROVED, REJECTED, NOT_APPLICABLE }
     public record Account(UUID id, String email, String fullName, UserRole role, ValidationStatus validationStatus,
                           boolean emailVerified, boolean mfaEnabled) {}
     public record IssuedSession(String accessToken, String refreshToken, Account user,

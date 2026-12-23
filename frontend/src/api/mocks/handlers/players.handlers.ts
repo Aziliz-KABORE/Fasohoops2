@@ -14,7 +14,7 @@ const mockOwnerProfile: PlayerOwnerProfile = {
   id: 'usr-player-1',
   displayName: 'Amadou Ouédraogo',
   visibilityStatus: 'NOT_VISIBLE',
-  accountValidationStatus: 'APPROVED',
+  accountValidationStatus: 'NOT_APPLICABLE',
   moderationStatus: 'PUBLISHED',
   visibilityBlockers: ['VISIBILITY_ELIGIBILITY_NOT_ESTABLISHED'],
   emailVerified: true,

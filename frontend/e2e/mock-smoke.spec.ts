@@ -83,8 +83,9 @@ test('@mock public showcase, scouting detail and authenticated profile journey',
 
   await page.goto('/profil');
   await expect(page.getByRole('heading', { name: 'Amadou Ouédraogo' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Performance & Shot Chart' }).click();
-  await expect(page.getByText('Carte des tirs officielle')).toBeVisible();
+  await expect(page.getByText('Profil joueur privé')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Informations sportives' })).toBeVisible();
+  await expect(page.getByText(/Visibilité : non visible/)).toBeVisible();
 
   await page.goto('/messages');
   await expect(page.getByRole('heading', { name: 'Messagerie Recrutement' })).toBeVisible();

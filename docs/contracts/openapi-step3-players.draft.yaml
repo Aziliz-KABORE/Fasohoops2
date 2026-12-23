@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FasoHoops.BF — contrat joueurs (Étape 3)
-  version: 0.3.0-draft
+  version: 0.4.0-draft
   description: >-
     Brouillon réconcilié avec `origin/dev` (`642d6d6`) le 2026-12-23.
     `GET/PUT /players/me`, `POST /players/me/review-requests`, les routes
@@ -16,6 +16,9 @@ info:
     saison, décision 23) ni de date de naissance : `birthDate` est uniquement
     un champ d'entrée privé (`writeOnly: true`). Les décisions propriétaire du
     2026-12-23 sont consignées dans `docs/product-decisions.md` (décisions 23–31).
+    `privacy-preview` renvoie `displayName` (prénom + initiale pour un mineur
+    hors propriétaire, tuteur lié ou ADMIN FEBBA) et `validationStatus` vaut
+    `NOT_APPLICABLE` pour les comptes `PLAYER`/`GUARDIAN`/`ADMIN` (migration V8).
 servers:
   - url: /api/v1
 security:
@@ -186,7 +189,6 @@ paths:
       x-blocked-by:
         - confirmation FEBBA des catégories d'âge provisoires et de la règle de saison
         - revue FEBBA/juridique de la matrice des champs visibles des mineurs
-        - alignement de privacy-preview (fullName -> prénom + initiale pour les recruteurs)
       summary: Lire un profil joueur selon le rôle autorisé
       security:
         - {}
@@ -661,16 +663,18 @@ paths:
       tags: [Players]
       operationId: previewPlayerPrivacy
       x-status: PLAN
-      x-implementation-status: CODE PRÉSENT sur origin/dev; tests contrôleur verts; Testcontainers à exécuter en CI
+      x-implementation-status: IMPLÉMENTÉ (branche feat/step3-players, non poussé) ; tests ciblés locaux verts ; Testcontainers à exécuter en CI
       summary: Prévisualiser un profil filtré selon la politique mineur
       description: >-
         Route exposée sur `origin/dev`. Retourne une projection filtrée sans
         coordonnée privée ni âge en années/catégorie. Accès selon la politique
-        serveur : propriétaire, ADMIN `APPROVED`, tuteur actif lié, ou pour un
-        mineur : club/entraîneur `APPROVED` lorsque consentement actif et
-        découvrabilité activée. Les agents sont refusés par défaut sur les
-        profils mineurs. Un accès à un mineur par un tiers est journalisé dans
-        `minor_access_logs`.
+        serveur : propriétaire, ADMIN (`validationStatus=NOT_APPLICABLE`),
+        tuteur actif lié, ou pour un mineur : club/entraîneur `APPROVED`
+        lorsque consentement actif et découvrabilité activée. Les agents sont
+        refusés par défaut sur les profils mineurs. Un accès à un mineur par un
+        tiers est journalisé dans `minor_access_logs`. `displayName` renvoie le
+        nom complet au propriétaire, au tuteur lié et à l'ADMIN ; pour un
+        mineur vu par un recruteur validé, il renvoie prénom + initiale.
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -867,8 +871,11 @@ components:
         visibilityStatus: { $ref: '#/components/schemas/VisibilityStatus' }
         accountValidationStatus:
           type: string
-          enum: [PENDING, APPROVED, REJECTED]
-          description: Valeurs actuelles ; cible NOT_APPLICABLE pour PLAYER (décision 26), migration à implémenter.
+          enum: [PENDING, APPROVED, REJECTED, NOT_APPLICABLE]
+          description: >-
+            `NOT_APPLICABLE` pour un compte `PLAYER` (décision 26, migration V8) ;
+            `PENDING`/`APPROVED`/`REJECTED` restent réservés à `CLUB`, `COACH`
+            et `AGENT`.
         moderationStatus: { $ref: '#/components/schemas/PlayerModerationStatus' }
         visibilityBlockers:
           type: array
@@ -1118,13 +1125,15 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        Projection actuelle de privacy-preview. Écart connu avec la décision 25 :
-        fullName est renvoyé à tout acteur autorisé et devra être remplacé par
-        prénom + initiale pour les recruteurs avant ouverture des accès mineurs.
-      required: [playerId, fullName, city, position, level, isMinor, discoverable, contactVisible]
+        Projection de privacy-preview alignée sur la décision 25 :
+        `displayName` contient le nom complet pour le propriétaire, le tuteur
+        lié et l'ADMIN FEBBA, et prénom + initiale pour un recruteur validé
+        lorsque le joueur est mineur. Aucun champ `fullName`, coordonnée privée,
+        date de naissance ou âge en années n'est exposé.
+      required: [playerId, displayName, city, position, level, isMinor, discoverable, contactVisible]
       properties:
         playerId: { type: string, format: uuid }
-        fullName: { type: string }
+        displayName: { type: string }
         city: { type: string }
         position: { $ref: '#/components/schemas/PlayerPosition' }
         level: { $ref: '#/components/schemas/PlayerLevel' }

@@ -46,7 +46,7 @@ class AuthControllerTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.accessToken").value("access.jwt"))
-                .andExpect(jsonPath("$.user.validationStatus").value("PENDING"))
+                .andExpect(jsonPath("$.user.validationStatus").value("NOT_APPLICABLE"))
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andExpect(header().string(HttpHeaders.SET_COOKIE,
                         org.hamcrest.Matchers.allOf(org.hamcrest.Matchers.containsString("refresh_token=secret-refresh"),
@@ -105,15 +105,20 @@ class AuthControllerTest {
             return new AuthService(null, null, null, null, null, null, null,
                     Duration.ofMinutes(15), Duration.ofDays(30), "https://api.fasohoops.bf") {
                 @Override public IssuedSession register(RegisterRequest request, String clientIp) {
+                    UserRole role = UserRole.valueOf(request.role());
+                    ValidationStatus initialStatus = switch (role) {
+                        case PLAYER, GUARDIAN, ADMIN -> ValidationStatus.NOT_APPLICABLE;
+                        case CLUB, COACH, AGENT -> ValidationStatus.PENDING;
+                    };
                     return new IssuedSession("access.jwt", "secret-refresh",
                             new Account(UUID.randomUUID(), request.email(), request.fullName(),
-                                    UserRole.valueOf(request.role()), ValidationStatus.PENDING, false, false),
+                                    role, initialStatus, false, false),
                             false, false, null);
                 }
                 @Override public IssuedSession login(LoginRequest request, String clientIp) {
                     return new IssuedSession("access.jwt", "secret-refresh",
                             new Account(UUID.randomUUID(), request.email(), "Awa Sawadogo",
-                                    UserRole.PLAYER, ValidationStatus.APPROVED, true, false),
+                                    UserRole.PLAYER, ValidationStatus.NOT_APPLICABLE, true, false),
                             false, false, null);
                 }
                 @Override public IssuedSession refresh(String rawToken, String clientIp) { return null; }

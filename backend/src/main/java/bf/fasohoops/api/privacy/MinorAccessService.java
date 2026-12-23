@@ -82,7 +82,7 @@ public class MinorAccessService {
 
         return new MinorSafeProfileView(
                 playerId,
-                (String) row[0],
+                policy.visibleDisplayName((String) row[0], playerId, viewerCtx, isMinor),
                 (String) row[1],
                 (String) row[2],
                 (String) row[3],
@@ -93,7 +93,7 @@ public class MinorAccessService {
 
     public record MinorSafeProfileView(
             UUID playerId,
-            String fullName,
+            String displayName,
             String city,
             String position,
             String level,

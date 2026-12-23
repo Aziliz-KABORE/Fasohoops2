@@ -51,7 +51,7 @@ class AuthPersistenceIntegrationTest {
             registered = session.user();
 
             assertEquals(email, registered.email());
-            assertEquals(AuthService.ValidationStatus.PENDING, registered.validationStatus());
+            assertEquals(AuthService.ValidationStatus.NOT_APPLICABLE, registered.validationStatus());
             assertFalse(registered.emailVerified());
             assertFalse(session.refreshToken().isBlank());
             String storedHash = jdbc.queryForObject("SELECT password_hash FROM accounts WHERE id=?", String.class, registered.id());
@@ -100,6 +100,7 @@ class AuthPersistenceIntegrationTest {
             var reg = auth.register(new AuthService.RegisterRequest(email, "correct-horse-battery-42",
                     "ASFA Yennega", "CLUB", "Ouagadougou"), "127.0.0.1");
             club = reg.user();
+            assertEquals(AuthService.ValidationStatus.PENDING, club.validationStatus());
             final UUID clubId = club.id();
             assertTrue(reg.mfaEnrollmentRequired());
             assertNull(reg.refreshToken());
@@ -191,7 +192,7 @@ class AuthPersistenceIntegrationTest {
                     new HttpEntity<>(Map.of("email", email, "password", "correct-horse-battery-42",
                             "fullName", "Bintou Traore", "role", "PLAYER", "city", "Bobo-Dioulasso"), registerHeaders), Map.class);
             assertEquals(201, registered.getStatusCode().value(), registered.toString());
-            assertEquals("PENDING", ((Map<?, ?>) registered.getBody().get("user")).get("validationStatus"));
+            assertEquals("NOT_APPLICABLE", ((Map<?, ?>) registered.getBody().get("user")).get("validationStatus"));
             String refreshCookie = cookiePair(registered.getHeaders(), "refresh_token");
             assertTrue(setCookie(registered.getHeaders(), "refresh_token").toLowerCase().contains("httponly"));
 

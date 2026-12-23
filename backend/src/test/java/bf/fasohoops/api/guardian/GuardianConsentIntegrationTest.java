@@ -120,6 +120,9 @@ class GuardianConsentIntegrationTest {
             assertTrue(view.isMinor());
             assertTrue(view.discoverable());
             assertTrue(view.contactVisible());
+            assertEquals("Boukary C.", view.displayName());
+            var guardianView = minorAccess.viewProfile(pId, guardian1, AuthService.UserRole.GUARDIAN, AuthService.ValidationStatus.NOT_APPLICABLE, "127.0.0.1");
+            assertEquals("Boukary Compaore", guardianView.displayName());
             Integer logCount = jdbc.queryForObject(
                     "SELECT COUNT(*) FROM minor_access_logs WHERE player_account_id=? AND viewer_account_id=?",
                     Integer.class, pId, clId);
