@@ -134,6 +134,98 @@ export default function AbonnementsPage() {
         </Link>
       </div>
 
+      {/* Formules d'abonnement */}
+      <section className="mt-8">
+        <h2 className="text-2xl font-extrabold text-brand-navy dark:text-white mb-6">
+          Des formules adaptées
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[
+            {
+              id: 'plan-club-mensuel',
+              name: 'Club Mensuel',
+              price: '5 000',
+              period: 'mois',
+              features: [
+                'Accès aux offres de recrutement',
+                'Création d annonces illimitees',
+                'Support prioritaire',
+              ],
+              popular: false,
+            },
+            {
+              id: 'plan-club-annuel',
+              name: 'Club Annuel',
+              price: '50 000',
+              period: 'an',
+              features: [
+                'Accès aux offres de recrutement',
+                'Création d annonces illimitees',
+                'Support prioritaire',
+                'Analyses avancées',
+              ],
+              popular: true,
+            },
+            {
+              id: 'plan-joueur-mensuel',
+              name: 'Joueur Mensuel',
+              price: '2 500',
+              period: 'mois',
+              features: [
+                'Accès au répertoire des clubs',
+                'Alertes nouvelles offres',
+                'Profil joueur visible',
+              ],
+              popular: false,
+            },
+          ].map((plan) => (
+            <Card
+              key={plan.id}
+              className={`flex flex-col p-6 relative ${
+                plan.popular
+                  ? 'border-brand-orange bg-brand-orange/5 dark:border-brand-orange/30'
+                  : 'border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              {plan.popular && (
+                <Badge tone="orange" className="absolute -top-3 left-1/2 -translate-x-1/2">
+                  Populaire
+                </Badge>
+              )}
+              <h3 className="text-lg font-extrabold text-brand-navy dark:text-white">
+                {plan.name}
+              </h3>
+              <div className="my-4 flex items-baseline gap-1">
+                <span className="text-3xl font-extrabold text-brand-navy dark:text-white">
+                  {plan.price}
+                </span>
+                <span className="text-sm text-slate-500 dark:text-slate-400">
+                  FCFA / {plan.period}
+                </span>
+              </div>
+              <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
+                {plan.features.map((feature, i) => (
+                  <li key={i} className="flex items-center gap-2">
+                    <span className="text-brand-orange">&#10003;</span>
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+              <Button
+                key="btn"
+                variant={plan.popular ? 'primary' : 'outline'}
+                onClick={() => {
+                  setPlanId(plan.id);
+                }}
+                className="w-full mt-4"
+              >
+                Choisir
+              </Button>
+            </Card>
+          ))}
+        </div>
+      </section>
+
       {activeSubscription ? (
         <Card className="space-y-4">
           <div className="flex items-center justify-between">
