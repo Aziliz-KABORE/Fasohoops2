@@ -1,8 +1,17 @@
 import { setupWorker } from 'msw/browser';
 import { authHandlers } from './handlers/auth.handlers';
 import { playersHandlers } from './handlers/players.handlers';
+import { clubHandlers } from './handlers/club.handlers';
+import { eventHandlers } from './handlers/events.handlers';
+import { notificationHandlers } from './handlers/notifications.handlers';
 
-export const worker = setupWorker(...authHandlers, ...playersHandlers);
+export const worker = setupWorker(
+  ...authHandlers,
+  ...playersHandlers,
+  ...clubHandlers,
+  ...eventHandlers,
+  ...notificationHandlers,
+);
 
 let startPromise: ReturnType<typeof worker.start> | undefined;
 
