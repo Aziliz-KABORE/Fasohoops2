@@ -19,7 +19,7 @@ export const clubHandlers = [
       description: body.description || "Description de l'offre",
       createdAt: new Date(),
       updatedAt: new Date(),
-    } as const;
+    };
     return HttpResponse.json(offer, { status: 201 });
   }),
 
@@ -35,22 +35,22 @@ export const clubHandlers = [
         id: 'offer-1' as string,
         clubAccountId: 'club-1' as string,
         title: 'Meneur Senior',
-        position: 'POINT_GUARD' as const,
-        level: 'PRO' as const,
+        position: 'POINT_GUARD',
+        level: 'PRO',
         description: "Recherche d'un meneur expérimenté pour la saison prochaine.",
         createdAt: new Date(),
         updatedAt: new Date(),
-      } as const,
+      },
       {
         id: 'offer-2' as string,
         clubAccountId: 'club-1' as string,
         title: 'Arrière Intermédiaire',
-        position: 'SHOOTING_GUARD' as const,
-        level: 'INTERMEDIAIRE' as const,
+        position: 'SHOOTING_GUARD',
+        level: 'INTERMEDIAIRE',
         description: "Poste d'arrière pour renforcer l'effectif.",
         createdAt: new Date(),
         updatedAt: new Date(),
-      } as const,
+      },
     ];
 
     let filtered = mockOffers;
@@ -71,7 +71,7 @@ export const clubHandlers = [
       size: filtered.length,
       totalElements: filtered.length,
       totalPages: 1,
-    } as const);
+    });
   }),
 
   http.get(`${API_BASE}/clubs/offers/{offerId}`, ({ params }) => {
@@ -81,31 +81,31 @@ export const clubHandlers = [
         id: 'offer-1' as string,
         clubAccountId: 'club-1' as string,
         title: 'Meneur Senior',
-        position: 'POINT_GUARD' as const,
-        level: 'PRO' as const,
+        position: 'POINT_GUARD',
+        level: 'PRO',
         description: "Recherche d'un meneur expérimenté pour la saison prochaine.",
         createdAt: new Date(),
         updatedAt: new Date(),
-      } as const,
+      },
       {
         id: 'offer-2' as string,
         clubAccountId: 'club-1' as string,
         title: 'Arrière Intermédiaire',
-        position: 'SHOOTING_GUARD' as const,
-        level: 'INTERMEDIAIRE' as const,
+        position: 'SHOOTING_GUARD',
+        level: 'INTERMEDIAIRE',
         description: "Poste d'arrière pour renforcer l'effectif.",
         createdAt: new Date(),
         updatedAt: new Date(),
-      } as const,
+      },
     ];
     const found = mockOffers.find((o) => o.id === offerId);
     if (!found) {
       return HttpResponse.json(
         {
           status: 404,
-          code: 'OFFER_NOT_FOUND' as const,
+          code: 'OFFER_NOT_FOUND',
           message: 'Offre introuvable.',
-        } as const,
+        },
         { status: 404 },
       );
     }
