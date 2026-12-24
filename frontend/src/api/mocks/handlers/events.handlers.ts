@@ -91,13 +91,7 @@ export const eventHandlers = [
     if (city) filtered = filtered.filter((e) => e.city === city);
     if (isPublic) filtered = filtered.filter((e) => e.isPublic === (isPublic === 'true'));
 
-    return HttpResponse.json({
-      content: filtered,
-      page: 0,
-      size: filtered.length,
-      totalElements: filtered.length,
-      totalPages: 1,
-    });
+    return HttpResponse.json(filtered);
   }),
 
   http.get(`${API_BASE}/events/{eventId}`, ({ params }) => {

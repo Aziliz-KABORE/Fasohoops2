@@ -38,13 +38,7 @@ export const notificationHandlers = [
         readAt: new Date(Date.now() - 86400000 + 1800000).toISOString(),
       },
     ];
-    return HttpResponse.json({
-      content: mockNotifications,
-      page: 0,
-      size: mockNotifications.length,
-      totalElements: mockNotifications.length,
-      totalPages: 1,
-    });
+    return HttpResponse.json(mockNotifications);
   }),
 
   http.get(`${API_BASE}/notifications/unread-count`, () => {
