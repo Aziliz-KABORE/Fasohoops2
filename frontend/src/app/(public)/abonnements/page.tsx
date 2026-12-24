@@ -32,7 +32,7 @@ export default function AbonnementsPage() {
       {/* Formules d'abonnement */}
       <section className="mt-8">
         <h2 className="text-2xl font-extrabold text-brand-navy dark:text-white mb-6">
-          Des formules adaptees
+          Des formules adaptées
         </h2>
         <div className="grid gap-4 sm:grid-cols-3">
           {[
