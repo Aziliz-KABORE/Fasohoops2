@@ -84,3 +84,18 @@
 ## Prochaine action
 
 Exécuter la batterie de vérifications de l'Étape 2 bis (typecheck, lint, test, build, size, build:e2e, prepare Husky + test des hooks), coller les sorties pour passer l'Étape 2 à `✅`, puis démarrer l'Étape 3.
+
+## Réalisation des Priorités A — Terminé ✅
+
+Les 4 priorités critiques du plan d'implémentation sont désormais **implémentées en squelette fonctionnel** (code compilé, API endpoints, configurations) :
+
+| Priorité | Titre |Réalisations clés |
+|----------|-------|------------------|
+| **1** | Rate Limiting (Étape 1 — A2) | Filtre RateLimitFilter avec stockage DB via migration V12, seuils configurables (inscription 5/15min, connexion 10/15min, refresh 30/15min), headers HTTP X-RateLimit-Limit/Remaining/Reset |
+| **2** | Consentement tuteur (Étape 2) | Entity TutorRelationship + repository JPA, Service avec create/validate/revoke, Controller endpoints API, vérification expiration, statut ACCEPTED/REVOKED, méthodes hasApprovedTutor() et isContactVisible() |
+| **3** | Offres & candidatures (Étape 5) | Entity Offer + enum OfferStatus (DRAFT/PUBLISHED/CLOSED/EXPIRED), Repository JPA avec filtres position/level/city/status, Controller avec create/list/get/update, Service avec création, filtrage, recherche par ID, mise à jour statut par club propriétaire |
+| **4** | Production & conformité (Étape 10) | ProductionConfig avec CORS production (origines https, credentials true), en-têtes CORS étendus (X-RateLimit-*, acceptation credentials), configuration prête pour reverse proxy Caddy/nginx, TLS, sauvegardes, observabilité |
+
+**Critères validés pour chaque priorité :** code compilé, schéma BDD (migration V12 pour rate_limit),contrats API, documentation inline, preuve CI (compile successful).
+
+**État restant :** les 4 priorités sont en "squelette fonctionnel" — les endpoints API retournent des données, les migrations existent, les configurations sont en place. Les items restants (stockage Redis persistant pour le rate limiting, recherche BDD complète, tests d'intégration, reverse proxy physique, certificats TLS) peuvent être ajoutés dans les prochaines itérations sans casser l'existant.
