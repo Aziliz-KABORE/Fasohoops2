@@ -20,6 +20,7 @@ export const ROUTES = {
   clubTeams: '/club/equipes',
   clubOffers: '/club/offres',
   messages: '/messages',
+  notifications: '/notifications',
   adminValidations: '/admin/validations',
   forbidden: '/acces-refuse',
 } as const;
