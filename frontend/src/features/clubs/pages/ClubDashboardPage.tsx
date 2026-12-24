@@ -18,12 +18,14 @@ import { createOfferSchema, type CreateOfferValues } from '../schemas/clubSchema
 export default function ClubDashboardPage() {
   const { user } = useAuthSession();
   const [publishedTitles, setPublishedTitles] = useState<string[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
     register,
     reset,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<CreateOfferValues>({
     resolver: zodResolver(createOfferSchema),
     defaultValues: {
@@ -32,9 +34,34 @@ export default function ClubDashboardPage() {
     },
   });
 
-  const onSubmit = (values: CreateOfferValues) => {
-    setPublishedTitles((prev) => [values.title, ...prev]);
-    reset();
+  const onSubmit = async (values: CreateOfferValues) => {
+    setIsSubmitting(true);
+    setSubmitError(null);
+    try {
+      const res = await fetch('/api/v1/clubs/offers', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          title: values.title,
+          position: values.position,
+          level: values.level,
+          description: values.description,
+        }),
+      });
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(errText || "Erreur lors de la publication de l'offre");
+      }
+      setPublishedTitles((prev) => [values.title, ...prev]);
+      reset();
+      setSubmitError(null);
+    } catch (err) {
+      setSubmitError((err as Error).message || 'Erreur inattendue');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -165,6 +192,7 @@ export default function ClubDashboardPage() {
             ))}
           </ul>
         )}
+        {submitError && <p className="text-sm text-red-600 mt-2">{submitError}</p>}
       </Card>
     </div>
   );
