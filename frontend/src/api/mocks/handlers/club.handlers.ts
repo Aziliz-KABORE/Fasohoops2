@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/contract';
 
 export const clubHandlers = [
-  http.post(`${API_BASE}/clubs/offers`, ({ request }) => {
+  http.post(`${API_BASE}/clubs/offers`, async ({ request }) => {
     const body = (await request.json()) as {
       title?: string;
       position?: string;
@@ -109,6 +109,6 @@ export const clubHandlers = [
         { status: 404 },
       );
     }
-    return HttpResponse.json(found as const);
+    return HttpResponse.json(found);
   }),
 ];
