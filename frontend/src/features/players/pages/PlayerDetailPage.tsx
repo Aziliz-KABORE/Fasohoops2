@@ -75,7 +75,16 @@ export default function PlayerDetailPage() {
     );
   }
 
-  const efficiencyIndex = Math.round(player.pts + player.reb * 1.1 + player.ast * 1.3);
+  const displayName = player.displayName ?? player.fullName;
+  const hasMatchStats =
+    typeof player.pts === 'number' &&
+    typeof player.reb === 'number' &&
+    typeof player.ast === 'number';
+  const efficiencyIndex = hasMatchStats
+    ? Math.round((player.pts ?? 0) + (player.reb ?? 0) * 1.1 + (player.ast ?? 0) * 1.3)
+    : null;
+  const positionLabel = player.position ? POSITION_LABELS[player.position] : 'Poste à préciser';
+  const levelLabel = player.level ? LEVEL_LABELS[player.level] : 'Niveau à préciser';
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
@@ -127,12 +136,12 @@ export default function PlayerDetailPage() {
         <div className="relative z-10 flex flex-col justify-between gap-6 md:flex-row md:items-center">
           <div className="flex items-start gap-4 sm:gap-5">
             <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-orange to-amber-500 text-3xl font-extrabold text-white shadow-glow">
-              {player.fullName.charAt(0).toUpperCase()}
+              {displayName.charAt(0).toUpperCase()}
             </div>
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="orange">{POSITION_LABELS[player.position]}</Badge>
-                <Badge tone="gold">{LEVEL_LABELS[player.level]}</Badge>
+                <Badge tone="orange">{positionLabel}</Badge>
+                <Badge tone="gold">{levelLabel}</Badge>
                 {player.febbaLicensed ? (
                   <Badge tone="success">
                     <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -141,14 +150,14 @@ export default function PlayerDetailPage() {
                 ) : null}
               </div>
               <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-                {player.fullName}
+                {displayName}
               </h1>
               <p className="flex flex-wrap items-center gap-3 text-xs font-medium text-slate-300 sm:text-sm">
                 <span>{player.clubName ?? 'Agent libre'}</span>
                 <span>·</span>
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="h-3.5 w-3.5 text-brand-gold" aria-hidden="true" />
-                  {player.city}
+                  {player.city ?? 'Burkina Faso'}
                 </span>
                 <span>·</span>
                 <span>Licence : {player.licenseNumber ?? 'Non renseignée'}</span>
@@ -159,7 +168,7 @@ export default function PlayerDetailPage() {
           <div className="grid grid-cols-4 gap-2 rounded-2xl border border-white/15 bg-white/5 p-3 text-center backdrop-blur-sm">
             <div className="px-2">
               <span className="block text-xl font-extrabold text-brand-gold">
-                {player.pts.toFixed(1)}
+                {typeof player.pts === 'number' ? player.pts.toFixed(1) : '—'}
               </span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
                 PTS
@@ -167,7 +176,7 @@ export default function PlayerDetailPage() {
             </div>
             <div className="px-2">
               <span className="block text-xl font-extrabold text-white">
-                {player.reb.toFixed(1)}
+                {typeof player.reb === 'number' ? player.reb.toFixed(1) : '—'}
               </span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
                 REB
@@ -175,7 +184,7 @@ export default function PlayerDetailPage() {
             </div>
             <div className="px-2">
               <span className="block text-xl font-extrabold text-white">
-                {player.ast.toFixed(1)}
+                {typeof player.ast === 'number' ? player.ast.toFixed(1) : '—'}
               </span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
                 AST
@@ -183,7 +192,7 @@ export default function PlayerDetailPage() {
             </div>
             <div className="px-2">
               <span className="block text-xl font-extrabold text-emerald-400">
-                {efficiencyIndex}
+                {efficiencyIndex ?? '—'}
               </span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
                 ÉVAL
@@ -257,19 +266,23 @@ export default function PlayerDetailPage() {
               Profil sportif &amp; Style de jeu
             </h2>
             <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-              {player.bio}
+              {player.bio ?? 'Aucune biographie sportive renseignée pour le moment.'}
             </p>
 
-            <div className="space-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Points forts détectés
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                <Badge tone="orange">Lecture Pick &amp; Roll</Badge>
-                <Badge tone="gold">Intensité défensive</Badge>
-                <Badge tone="success">Transition rapide</Badge>
+            {player.goals && player.goals.length > 0 ? (
+              <div className="space-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Objectifs de saison
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {player.goals.map((goal) => (
+                    <Badge key={goal} tone="orange">
+                      {goal}
+                    </Badge>
+                  ))}
+                </div>
               </div>
-            </div>
+            ) : null}
 
             {player.videoUrl ? (
               <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-[#0D111D]">
@@ -302,16 +315,27 @@ export default function PlayerDetailPage() {
             {player.contactVisible ? (
               <div className="space-y-3">
                 <div className="space-y-2 rounded-xl bg-slate-50 p-4 text-sm dark:bg-[#0D111D]">
-                  <p className="flex items-center gap-2.5">
-                    <Mail className="h-4 w-4 shrink-0 text-brand-orange" aria-hidden="true" />
-                    <span className="truncate font-medium">
-                      {player.contactEmail ?? 'Non renseigné'}
-                    </span>
-                  </p>
-                  <p className="flex items-center gap-2.5">
-                    <Phone className="h-4 w-4 shrink-0 text-brand-orange" aria-hidden="true" />
-                    <span className="font-medium">{player.contactPhone ?? 'Non renseigné'}</span>
-                  </p>
+                  {player.contactEmail || player.contactPhone ? (
+                    <>
+                      <p className="flex items-center gap-2.5">
+                        <Mail className="h-4 w-4 shrink-0 text-brand-orange" aria-hidden="true" />
+                        <span className="truncate font-medium">
+                          {player.contactEmail ?? 'Messagerie interne'}
+                        </span>
+                      </p>
+                      <p className="flex items-center gap-2.5">
+                        <Phone className="h-4 w-4 shrink-0 text-brand-orange" aria-hidden="true" />
+                        <span className="font-medium">
+                          {player.contactPhone ?? 'Messagerie interne'}
+                        </span>
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                      Mise en relation autorisée via la messagerie interne sécurisée (les
+                      coordonnées personnelles restent protégées par le serveur).
+                    </p>
+                  )}
                 </div>
                 <Link href={ROUTES.messages} className="block">
                   <Button variant="primary" className="w-full">
@@ -348,7 +372,14 @@ export default function PlayerDetailPage() {
                 Efficacité par secteur de tir (Shot Chart)
               </h2>
             </div>
-            <ShotChartSvg playerName={player.fullName} />
+            {hasMatchStats ? (
+              <ShotChartSvg playerName={displayName} />
+            ) : (
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                Aucune feuille de statistiques de match vérifiée n&apos;est encore enregistrée pour
+                ce joueur.
+              </p>
+            )}
           </Card>
         </div>
       ) : (
@@ -357,51 +388,44 @@ export default function PlayerDetailPage() {
             <div className="flex items-center gap-2">
               <Trophy className="h-5 w-5 text-brand-gold" aria-hidden="true" />
               <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
-                Palmarès &amp; Distinctions
+                Objectifs &amp; Parcours déclaré
               </h2>
             </div>
-            <ul className="space-y-3 text-sm">
-              <li className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 dark:bg-[#0D111D]">
-                <Award className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange" aria-hidden="true" />
-                <div>
-                  <p className="font-bold text-brand-navy dark:text-white">
-                    Sélection All-Star Régional 2026
-                  </p>
-                  <p className="text-xs text-slate-500">Ligue du Centre &amp; Hauts-Bassins</p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 dark:bg-[#0D111D]">
-                <Award className="mt-0.5 h-4 w-4 shrink-0 text-brand-gold" aria-hidden="true" />
-                <div>
-                  <p className="font-bold text-brand-navy dark:text-white">
-                    Demi-finaliste Coupe du Faso
-                  </p>
-                  <p className="text-xs text-slate-500">{player.clubName ?? 'Équipe régionale'}</p>
-                </div>
-              </li>
-            </ul>
+            {player.goals && player.goals.length > 0 ? (
+              <ul className="space-y-3 text-sm">
+                {player.goals.map((goal) => (
+                  <li
+                    key={goal}
+                    className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 dark:bg-[#0D111D]"
+                  >
+                    <Award
+                      className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange"
+                      aria-hidden="true"
+                    />
+                    <span className="font-semibold text-brand-navy dark:text-white">{goal}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                Aucun objectif ou distinction renseigné sur le profil pour le moment.
+              </p>
+            )}
           </Card>
 
           <Card className="space-y-4">
             <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
-              Historique des clubs
+              Situation actuelle
             </h2>
             <div className="space-y-3 border-l-2 border-brand-orange/40 pl-4 text-sm">
               <div>
-                <span className="text-xs font-bold text-brand-orange">2025 – 2027</span>
+                <span className="text-xs font-bold text-brand-orange">Saison en cours</span>
                 <p className="font-bold text-brand-navy dark:text-white">
                   {player.clubName ?? 'Agent libre'}
                 </p>
                 <p className="text-xs text-slate-500">
-                  {player.city} · {LEVEL_LABELS[player.level]}
+                  {player.city ?? 'Burkina Faso'} · {levelLabel}
                 </p>
-              </div>
-              <div>
-                <span className="text-xs font-bold text-slate-400">2023 – 2025</span>
-                <p className="font-bold text-brand-navy dark:text-white">
-                  Centre de Formation Espoir {player.city}
-                </p>
-                <p className="text-xs text-slate-500">Catégorie U18 · Homologué FEBBA</p>
               </div>
             </div>
           </Card>

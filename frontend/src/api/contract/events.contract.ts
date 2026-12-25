@@ -19,6 +19,8 @@ export interface Event {
   maxParticipants: number | null;
   createdAt: string; // ISO 8601
   updatedAt: string; // ISO 8601
+  organizerName?: string | null;
+  registeredCount?: number;
 }
 
 export interface EventCreateRequest {

@@ -22,6 +22,16 @@ public class EventService {
         this.jdbc = jdbc;
     }
 
+    private static final String EVENT_SELECT = """
+            SELECT e.id, e.club_account_id, e.title, e.description, e.event_type, e.start_at, e.end_at,
+                   e.location, e.city, e.is_public, e.max_participants, e.created_at, e.updated_at,
+                   COALESCE(NULLIF(TRIM(cp.club_name), ''), a.full_name) AS organizer_name,
+                   (SELECT COUNT(*) FROM event_registrations er WHERE er.event_id = e.id) AS registered_count
+              FROM events e
+              LEFT JOIN accounts a ON a.id = e.club_account_id
+              LEFT JOIN club_profiles cp ON cp.account_id = e.club_account_id
+            """;
+
     private Event mapEvent(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new Event(
                 UUID.fromString(rs.getString("id")),
@@ -36,7 +46,9 @@ public class EventService {
                 rs.getBoolean("is_public"),
                 rs.getObject("max_participants", Integer.class),
                 rs.getObject("created_at", LocalDateTime.class),
-                rs.getObject("updated_at", LocalDateTime.class)
+                rs.getObject("updated_at", LocalDateTime.class),
+                rs.getString("organizer_name"),
+                rs.getLong("registered_count")
         );
     }
 
@@ -73,31 +85,28 @@ public class EventService {
 
     public List<Event> getEventsByClub(UUID clubAccountId) {
         return jdbc.query(
-                "SELECT id, club_account_id, title, description, event_type, start_at, end_at, location, city, is_public, max_participants, created_at, updated_at " +
-                        "FROM events WHERE club_account_id = ? ORDER BY start_at DESC",
+                EVENT_SELECT + " WHERE e.club_account_id = ? ORDER BY e.start_at DESC",
                 (rs, rowNum) -> mapEvent(rs),
                 clubAccountId
         );
     }
 
     public List<Event> searchEvents(String eventType, String city, Boolean isPublic) {
-        StringBuilder sql = new StringBuilder(
-                "SELECT id, club_account_id, title, description, event_type, start_at, end_at, location, city, is_public, max_participants, created_at, updated_at " +
-                        "FROM events WHERE 1=1 ");
+        StringBuilder sql = new StringBuilder(EVENT_SELECT + " WHERE 1=1 ");
         java.util.List<Object> paramList = new java.util.ArrayList<>();
         if (eventType != null && !eventType.isBlank()) {
-            sql.append("AND event_type = ? ");
+            sql.append("AND e.event_type = ? ");
             paramList.add(eventType);
         }
         if (city != null && !city.isBlank()) {
-            sql.append("AND city = ? ");
-            paramList.add(city);
+            sql.append("AND LOWER(e.city) = LOWER(?) ");
+            paramList.add(city.trim());
         }
         if (isPublic != null) {
-            sql.append("AND is_public = ? ");
+            sql.append("AND e.is_public = ? ");
             paramList.add(isPublic);
         }
-        sql.append("AND start_at > NOW() ORDER BY start_at ASC");
+        sql.append("AND e.end_at >= NOW() ORDER BY e.start_at ASC");
         return jdbc.query(sql.toString(),
                 (rs, rowNum) -> mapEvent(rs),
                 paramList.toArray()
@@ -106,8 +115,7 @@ public class EventService {
 
     public Event getEventById(UUID eventId) {
         return jdbc.query(
-                        "SELECT id, club_account_id, title, description, event_type, start_at, end_at, location, city, is_public, max_participants, created_at, updated_at " +
-                                "FROM events WHERE id = ?",
+                        EVENT_SELECT + " WHERE e.id = ?",
                         (rs, rowNum) -> mapEvent(rs),
                         eventId
                 )

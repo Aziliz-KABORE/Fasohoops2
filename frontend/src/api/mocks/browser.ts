@@ -6,6 +6,7 @@ import { eventHandlers } from './handlers/events.handlers';
 import { notificationHandlers } from './handlers/notifications.handlers';
 import { subscriptionHandlers } from './handlers/subscription.handlers';
 import { paymentHandlers } from './handlers/payment.handlers';
+import { platformHandlers } from './handlers/platform.handlers';
 
 export const worker = setupWorker(
   ...authHandlers,
@@ -15,6 +16,7 @@ export const worker = setupWorker(
   ...notificationHandlers,
   ...subscriptionHandlers,
   ...paymentHandlers,
+  ...platformHandlers,
 );
 
 let startPromise: ReturnType<typeof worker.start> | undefined;

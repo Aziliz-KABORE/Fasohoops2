@@ -29,27 +29,33 @@ export const clubHandlers = [
     const position = url.searchParams.get('position');
     const level = url.searchParams.get('level');
 
-    // Données mock d'offres de recrutement
+    // Données mock d'offres de recrutement enrichies
     const mockOffers = [
       {
-        id: 'offer-1' as string,
+        id: 'off-1' as string,
         clubAccountId: 'club-1' as string,
+        clubName: 'AS Douanes Ouagadougou',
+        city: 'Ouagadougou',
+        applicantsCount: 14,
         title: 'Meneur Senior',
         position: 'POINT_GUARD',
         level: 'PRO',
         description: "Recherche d'un meneur expérimenté pour la saison prochaine.",
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       },
       {
-        id: 'offer-2' as string,
+        id: 'off-2' as string,
         clubAccountId: 'club-1' as string,
+        clubName: 'ASFB Bobo-Dioulasso',
+        city: 'Bobo-Dioulasso',
+        applicantsCount: 9,
         title: 'Arrière Intermédiaire',
         position: 'SHOOTING_GUARD',
         level: 'INTERMEDIAIRE',
         description: "Poste d'arrière pour renforcer l'effectif.",
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       },
     ];
 
@@ -78,24 +84,30 @@ export const clubHandlers = [
     const offerId = params['offerId'] as string;
     const mockOffers = [
       {
-        id: 'offer-1' as string,
+        id: 'off-1' as string,
         clubAccountId: 'club-1' as string,
+        clubName: 'AS Douanes Ouagadougou',
+        city: 'Ouagadougou',
+        applicantsCount: 14,
         title: 'Meneur Senior',
         position: 'POINT_GUARD',
         level: 'PRO',
         description: "Recherche d'un meneur expérimenté pour la saison prochaine.",
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       },
       {
-        id: 'offer-2' as string,
+        id: 'off-2' as string,
         clubAccountId: 'club-1' as string,
+        clubName: 'ASFB Bobo-Dioulasso',
+        city: 'Bobo-Dioulasso',
+        applicantsCount: 9,
         title: 'Arrière Intermédiaire',
         position: 'SHOOTING_GUARD',
         level: 'INTERMEDIAIRE',
         description: "Poste d'arrière pour renforcer l'effectif.",
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       },
     ];
     const found = mockOffers.find((o) => o.id === offerId);

@@ -6,6 +6,7 @@ import { eventHandlers } from './handlers/events.handlers';
 import { notificationHandlers } from './handlers/notifications.handlers';
 import { subscriptionHandlers } from './handlers/subscription.handlers';
 import { paymentHandlers } from './handlers/payment.handlers';
+import { platformHandlers } from './handlers/platform.handlers';
 
 export const server = setupServer(
   ...authHandlers,
@@ -15,4 +16,5 @@ export const server = setupServer(
   ...notificationHandlers,
   ...subscriptionHandlers,
   ...paymentHandlers,
+  ...platformHandlers,
 );

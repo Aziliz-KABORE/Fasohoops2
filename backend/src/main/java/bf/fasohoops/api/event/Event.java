@@ -16,8 +16,27 @@ public record Event(
         Boolean isPublic,
         Integer maxParticipants,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        String organizerName,
+        long registeredCount
 ) {
+    public Event(
+            UUID id,
+            UUID clubAccountId,
+            String title,
+            String description,
+            String eventType,
+            LocalDateTime startAt,
+            LocalDateTime endAt,
+            String location,
+            String city,
+            Boolean isPublic,
+            Integer maxParticipants,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt) {
+        this(id, clubAccountId, title, description, eventType, startAt, endAt, location, city,
+                isPublic, maxParticipants, createdAt, updatedAt, null, 0L);
+    }
     public Event {
         if (clubAccountId == null) throw new IllegalArgumentException("clubAccountId must not be null");
         if (title == null || title.trim().isEmpty()) throw new IllegalArgumentException("title must not be empty");

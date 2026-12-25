@@ -1,20 +1,25 @@
 package bf.fasohoops.api.payment;
 
+import bf.fasohoops.api.auth.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
@@ -24,9 +29,13 @@ import java.util.UUID;
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final String webhookSecret;
 
-    public PaymentController(PaymentService paymentService) {
+    public PaymentController(
+            PaymentService paymentService,
+            @Value("${app.cinetpay.webhook-secret:}") String webhookSecret) {
         this.paymentService = paymentService;
+        this.webhookSecret = webhookSecret == null ? "" : webhookSecret.trim();
     }
 
     @GetMapping
@@ -73,12 +82,40 @@ public class PaymentController {
     @Operation(summary = "Webhook CinetPay pour mise à jour du statut de paiement")
     public ResponseEntity<Void> paymentWebhook(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestHeader(value = "X-Webhook-Signature", required = false) String signature,
             @Valid @RequestBody PaymentWebhookRequest body) {
+        if (webhookSecret.isEmpty()) {
+            throw new AuthService.AuthFailure(503, "WEBHOOK_NOT_CONFIGURED",
+                    "Le secret webhook CinetPay n'est pas configuré sur cet environnement.");
+        }
+        verifyHmacSignature(body, signature);
         paymentService.updatePaymentStatus(
                 java.util.UUID.fromString(body.paymentId()),
                 body.status(),
                 body.receiptNumber());
         return ResponseEntity.noContent().build();
+    }
+
+    private void verifyHmacSignature(PaymentWebhookRequest body, String signature) {
+        if (signature == null || signature.isBlank()) {
+            throw new AuthService.AuthFailure(401, "WEBHOOK_SIGNATURE_MISSING", "Signature webhook manquante.");
+        }
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(webhookSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            String payload = body.paymentId() + ":" + body.status() + ":" + (body.receiptNumber() == null ? "" : body.receiptNumber());
+            String expectedHex = HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+            boolean valid = MessageDigest.isEqual(
+                    expectedHex.getBytes(StandardCharsets.UTF_8),
+                    signature.trim().toLowerCase(java.util.Locale.ROOT).getBytes(StandardCharsets.UTF_8));
+            if (!valid) {
+                throw new AuthService.AuthFailure(401, "WEBHOOK_SIGNATURE_INVALID", "Signature webhook invalide.");
+            }
+        } catch (AuthService.AuthFailure ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new AuthService.AuthFailure(401, "WEBHOOK_SIGNATURE_INVALID", "Erreur de vérification webhook.");
+        }
     }
 
     // --- Request DTOs ---

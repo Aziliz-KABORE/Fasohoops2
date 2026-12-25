@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 export const axiosClient = axios.create({
-  baseURL: '',
+  baseURL: process.env.NEXT_PUBLIC_API_URL ?? '',
   withCredentials: true,
   withXSRFToken: true,
   timeout: 15_000,

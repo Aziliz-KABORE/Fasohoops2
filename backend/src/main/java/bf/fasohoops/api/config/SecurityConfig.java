@@ -37,6 +37,7 @@ public class SecurityConfig {
     /** Endpoints publics — aucune authentification requise. */
     private static final String[] PUBLIC_ENDPOINTS = {
             "/actuator/health",
+            "/actuator/health/**",
             "/actuator/info",
             "/v3/api-docs/**",
     };
@@ -49,6 +50,7 @@ public class SecurityConfig {
                 // Les routes POST restent protégées contre le CSRF, y compris login/register.
                 // Le frontend initialise le cookie via GET /api/v1/auth/csrf.
                 .csrf(csrf -> csrf
+                        .ignoringRequestMatchers("/api/v1/payments/webhook")
                         .csrfTokenRepository(csrfTokenRepository())
                         .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
 
@@ -74,7 +76,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()  // pré-vols CORS
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/events", "/api/v1/events/*", "/api/v1/clubs/offers").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/players/me").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/events", "/api/v1/events/*", "/api/v1/clubs/offers", "/api/v1/stats/**", "/api/v1/players", "/api/v1/players/*").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll()
                         // Refresh is cookie-authenticated and remains protected by CSRF.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
                         // Registration and login are public. Identity, logout and all other

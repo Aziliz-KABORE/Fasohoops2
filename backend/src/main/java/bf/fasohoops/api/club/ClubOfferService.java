@@ -22,6 +22,17 @@ public class ClubOfferService {
         this.jdbc = jdbc;
     }
 
+    private static final String OFFER_SELECT = """
+            SELECT o.id, o.club_account_id, o.title, o.position, o.level, o.description,
+                   o.created_at, o.updated_at,
+                   COALESCE(NULLIF(TRIM(cp.club_name), ''), a.full_name) AS club_name,
+                   a.city AS club_city,
+                   (SELECT COUNT(*) FROM offer_applications oa WHERE oa.offer_id = o.id) AS applicants_count
+              FROM club_offers o
+              LEFT JOIN accounts a ON a.id = o.club_account_id
+              LEFT JOIN club_profiles cp ON cp.account_id = o.club_account_id
+            """;
+
     private ClubOffer mapOffer(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new ClubOffer(
                 UUID.fromString(rs.getString("id")),
@@ -31,7 +42,10 @@ public class ClubOfferService {
                 rs.getString("level"),
                 rs.getString("description"),
                 rs.getObject("created_at", LocalDate.class),
-                rs.getObject("updated_at", LocalDate.class)
+                rs.getObject("updated_at", LocalDate.class),
+                rs.getString("club_name"),
+                rs.getString("club_city"),
+                rs.getLong("applicants_count")
         );
     }
 
@@ -58,7 +72,7 @@ public class ClubOfferService {
 
     public List<ClubOffer> getOffersByClub(UUID clubAccountId) {
         return jdbc.query(
-                "SELECT id, club_account_id, title, position, level, description, created_at, updated_at FROM club_offers WHERE club_account_id = ? ORDER BY created_at DESC",
+                OFFER_SELECT + " WHERE o.club_account_id = ? ORDER BY o.created_at DESC",
                 (rs, rowNum) -> mapOffer(rs),
                 clubAccountId
         );
@@ -66,7 +80,7 @@ public class ClubOfferService {
 
     public ClubOffer getOfferById(UUID offerId) {
         return jdbc.query(
-                        "SELECT id, club_account_id, title, position, level, description, created_at, updated_at FROM club_offers WHERE id = ?",
+                        OFFER_SELECT + " WHERE o.id = ?",
                         (rs, rowNum) -> mapOffer(rs),
                         offerId
                 )
@@ -116,18 +130,17 @@ public class ClubOfferService {
     }
 
     public List<ClubOffer> searchOffers(String position, String level) {
-        StringBuilder sql = new StringBuilder(
-                "SELECT id, club_account_id, title, position, level, description, created_at, updated_at FROM club_offers WHERE 1=1 ");
+        StringBuilder sql = new StringBuilder(OFFER_SELECT + " WHERE 1=1 ");
         java.util.List<Object> paramList = new java.util.ArrayList<>();
         if (position != null && !position.isBlank()) {
-            sql.append("AND position = ? ");
+            sql.append("AND o.position = ? ");
             paramList.add(position);
         }
         if (level != null && !level.isBlank()) {
-            sql.append("AND level = ? ");
+            sql.append("AND o.level = ? ");
             paramList.add(level);
         }
-        sql.append("ORDER BY created_at DESC");
+        sql.append("ORDER BY o.created_at DESC");
         return jdbc.query(sql.toString(),
                 (rs, rowNum) -> mapOffer(rs),
                 paramList.toArray()

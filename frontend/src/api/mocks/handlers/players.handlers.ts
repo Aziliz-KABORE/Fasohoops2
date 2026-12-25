@@ -73,7 +73,7 @@ export const playersHandlers = [
       if (
         q &&
         !player.fullName.toLowerCase().includes(q) &&
-        !player.city.toLowerCase().includes(q) &&
+        !(player.city ?? '').toLowerCase().includes(q) &&
         !(player.clubName?.toLowerCase().includes(q) ?? false)
       ) {
         return false;

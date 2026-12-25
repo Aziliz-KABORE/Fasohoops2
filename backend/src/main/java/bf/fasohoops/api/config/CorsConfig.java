@@ -54,6 +54,7 @@ public class CorsConfig {
                 "Accept",
                 "X-Requested-With",
                 "X-XSRF-TOKEN",
+                "Idempotency-Key",
                 "Cache-Control"
         ));
 
