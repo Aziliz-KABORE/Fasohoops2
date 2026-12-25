@@ -34,6 +34,17 @@ export interface RegisterRequest {
   fullName: string;
   role: Exclude<UserRole, 'ADMIN'>;
   city: string;
+  position?: string;
+  level?: string;
+  heightCm?: number;
+  clubName?: string;
+  league?: string;
+  registrationNumber?: string;
+  certificationLevel?: string;
+  experienceYears?: number;
+  specialty?: string;
+  agencyName?: string;
+  licenseNumber?: string;
 }
 
 export interface StatusMessageResponse {

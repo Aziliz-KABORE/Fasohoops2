@@ -4,6 +4,8 @@ import bf.fasohoops.api.common.error.ApiError;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -63,7 +65,23 @@ public class AuthController {
             throw new AuthService.AuthFailure(400, "INVALID_ROLE", "Ce rôle ne peut pas être choisi à l'inscription.");
         }
         AuthService.IssuedSession issued = auth.register(
-                new AuthService.RegisterRequest(body.email(), body.password(), body.fullName(), body.role(), body.city()), ip);
+                new AuthService.RegisterRequest(
+                        body.email(),
+                        body.password(),
+                        body.fullName(),
+                        body.role(),
+                        body.city(),
+                        body.position(),
+                        body.level(),
+                        body.heightCm(),
+                        body.clubName(),
+                        body.league(),
+                        body.registrationNumber(),
+                        body.certificationLevel(),
+                        body.experienceYears(),
+                        body.specialty(),
+                        body.agencyName(),
+                        body.licenseNumber()), ip);
         return sessionResponse(HttpStatus.CREATED, issued);
     }
 
@@ -228,7 +246,18 @@ public class AuthController {
                                @NotBlank @Size(min = 10, max = 128) String password,
                                @NotBlank @Size(min = 2, max = 100) String fullName,
                                @NotBlank @Pattern(regexp = "PLAYER|COACH|GUARDIAN|CLUB|AGENT") String role,
-                               @NotBlank @Size(min = 2, max = 60) String city) {}
+                               @NotBlank @Size(min = 2, max = 60) String city,
+                               @Pattern(regexp = "POINT_GUARD|SHOOTING_GUARD|SMALL_FORWARD|POWER_FORWARD|CENTER") String position,
+                               @Pattern(regexp = "DEBUTANT|INTERMEDIAIRE|AVANCE|SEMI_PRO|PRO") String level,
+                               @Min(80) @Max(260) Integer heightCm,
+                               @Size(max = 120) String clubName,
+                               @Size(max = 60) String league,
+                               @Size(max = 80) String registrationNumber,
+                               @Size(max = 60) String certificationLevel,
+                               @Min(0) @Max(70) Integer experienceYears,
+                               @Size(max = 120) String specialty,
+                               @Size(max = 120) String agencyName,
+                               @Size(max = 80) String licenseNumber) {}
     public record LoginBody(@NotBlank @Email @Size(max = 254) String email,
                             @NotBlank @Size(max = 128) String password) {}
     public record TokenBody(@NotBlank @Size(max = 256) String token) {}

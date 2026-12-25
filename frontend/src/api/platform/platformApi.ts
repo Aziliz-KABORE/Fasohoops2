@@ -10,6 +10,7 @@ import {
   type MessageItem,
   type MessageThreadDto,
   type OfferApplication,
+  type OwnerAnalyticsDto,
   type PlatformStatsOverview,
   type PlayerPosition,
 } from '@/api/contract';
@@ -85,6 +86,10 @@ export const clubPlatformApi = {
 };
 
 export const adminValidationsApi = {
+  analytics: async (): Promise<OwnerAnalyticsDto> => {
+    const res = await axiosClient.get<OwnerAnalyticsDto>(`${API_BASE}/admin/validations/analytics`);
+    return res.data;
+  },
   list: async (status?: string): Promise<AdminValidationItem[]> => {
     const res = await axiosClient.get<AdminValidationItem[]>(`${API_BASE}/admin/validations`, {
       params: status && status !== 'ALL' ? { status } : undefined,

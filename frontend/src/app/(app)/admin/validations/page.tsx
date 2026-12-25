@@ -1,7 +1,17 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, FileCheck2, Lock, ShieldCheck, XCircle } from 'lucide-react';
+import {
+  Activity,
+  CheckCircle2,
+  FileCheck2,
+  Lock,
+  MessageSquare,
+  ShieldCheck,
+  TrendingUp,
+  Users,
+  XCircle,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { mapToAppError } from '@/api/http/errorMapper';
@@ -24,6 +34,13 @@ function AdminValidationsContent() {
   const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const { data: analytics } = useQuery({
+    queryKey: ['admin-owner-analytics'],
+    queryFn: () => adminValidationsApi.analytics(),
+    enabled: Boolean(user),
+    refetchInterval: 30_000,
+  });
+
   const { data: queue = [], isLoading } = useQuery({
     queryKey: ['admin-validations', filter],
     queryFn: () => adminValidationsApi.list(filter),
@@ -36,6 +53,7 @@ function AdminValidationsContent() {
       setActionError(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['admin-validations'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-owner-analytics'] }),
         queryClient.invalidateQueries({ queryKey: ['platform-stats-overview'] }),
       ]);
     },
@@ -51,6 +69,7 @@ function AdminValidationsContent() {
       setActionError(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['admin-validations'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-owner-analytics'] }),
         queryClient.invalidateQueries({ queryKey: ['platform-stats-overview'] }),
       ]);
     },
@@ -65,20 +84,21 @@ function AdminValidationsContent() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <Badge tone="orange">Administration Fédérale FEBBA</Badge>
+          <Badge tone="orange">Administration Fédérale FEBBA &amp; Propriétaire</Badge>
           <h1 className="text-2xl font-extrabold text-brand-navy dark:text-white sm:text-3xl">
             Homologations &amp; Validations FEBBA
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Examinez les pièces justificatives des clubs, entraîneurs et agents avant homologation.
+            Suivez la croissance des utilisateurs en direct et examinez les dossiers clubs,
+            entraîneurs et agents.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <Badge tone="gold">{pendingCount} dossiers en attente</Badge>
-          <Link href={ROUTES.players}>
+          <Link href={ROUTES.stats}>
             <Button variant="outline" size="sm">
-              Annuaire joueurs
+              Stats publiques
             </Button>
           </Link>
         </div>
@@ -87,8 +107,70 @@ function AdminValidationsContent() {
       <AccountStatusBanner
         user={user}
         pendingMessage="Votre compte administrateur FEBBA est en attente de co-validation. Les décisions d’homologation et les journaux d’accès mineurs sont désactivés."
-        approvedMessage="Habilitation fédérale active : vous pouvez approuver ou refuser les dossiers en attente."
+        approvedMessage="Habilitation fédérale active : vous pouvez suivre la croissance de la plateforme et approuver ou refuser les dossiers."
       />
+
+      {analytics ? (
+        <section aria-label="Indicateurs de croissance plateforme" className="space-y-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card className="space-y-1">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+                <span>Comptes inscrits</span>
+                <Users className="h-4 w-4 text-brand-orange" aria-hidden="true" />
+              </div>
+              <p className="text-3xl font-extrabold text-brand-navy dark:text-white">
+                {analytics.totalAccounts}
+              </p>
+              <p className="text-xs text-slate-500">
+                +{analytics.newUsers24h} (24h) · +{analytics.newUsers7d} (7j) · +
+                {analytics.newUsers30d} (30j)
+              </p>
+            </Card>
+
+            <Card className="space-y-1">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+                <span>Répartition par rôle</span>
+                <TrendingUp className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+              </div>
+              <p className="text-sm font-bold text-brand-navy dark:text-white">
+                {analytics.byRole.PLAYER ?? 0} Joueurs · {analytics.byRole.CLUB ?? 0} Clubs
+              </p>
+              <p className="text-xs text-slate-500">
+                {analytics.byRole.COACH ?? 0} Coachs · {analytics.byRole.AGENT ?? 0} Agents ·{' '}
+                {analytics.byRole.GUARDIAN ?? 0} Tuteurs
+              </p>
+            </Card>
+
+            <Card className="space-y-1">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+                <span>Activité &amp; Recrutement</span>
+                <Activity className="h-4 w-4 text-brand-gold" aria-hidden="true" />
+              </div>
+              <p className="text-3xl font-extrabold text-brand-navy dark:text-white">
+                {analytics.totalApplications + analytics.totalEventRegistrations}
+              </p>
+              <p className="text-xs text-slate-500">
+                {analytics.totalOffers} offres · {analytics.totalApplications} candidatures ·{' '}
+                {analytics.totalEventRegistrations} inscrits événements
+              </p>
+            </Card>
+
+            <Card className="space-y-1">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
+                <span>Sécurité &amp; Échanges</span>
+                <MessageSquare className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+              </div>
+              <p className="text-3xl font-extrabold text-brand-navy dark:text-white">
+                {analytics.totalMessages}
+              </p>
+              <p className="text-xs text-slate-500">
+                messages · {analytics.mfaEnabledCount} MFA actifs · {analytics.activeConsents}{' '}
+                consentements
+              </p>
+            </Card>
+          </div>
+        </section>
+      ) : null}
 
       {actionError ? (
         <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">

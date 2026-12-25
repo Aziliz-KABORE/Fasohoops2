@@ -132,7 +132,55 @@ export const authHandlers = [
       accessToken: `mock-jwt-${found.id}`,
       user: found,
       mfaRequired: false,
-      mfaEnrollmentRequired: found.role === 'CLUB' || found.role === 'ADMIN',
+      mfaEnrollmentRequired: false,
+      mfaChallengeToken: null,
+    });
+  }),
+
+  http.post(`${API_BASE}${AUTH_ENDPOINTS.mfaEnroll}`, () => {
+    return HttpResponse.json({
+      secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP',
+      otpauthUri:
+        'otpauth://totp/FasoHoops.BF:demo@fasohoops.bf?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=FasoHoops.BF',
+      backupCodes: [
+        'FASO1234',
+        'HOOP5678',
+        'BF2026AA',
+        'LNBB9988',
+        'OUAG1122',
+        'BOBO3344',
+        'FEBBA556',
+        'CLUB7788',
+      ],
+    });
+  }),
+
+  http.post(`${API_BASE}${AUTH_ENDPOINTS.mfaConfirm}`, async ({ request }) => {
+    const body = (await request.json()) as { code?: string };
+    if (!body.code || !/^\d{6}$/.test(body.code)) {
+      return HttpResponse.json(
+        {
+          status: 400,
+          code: 'INVALID_MFA_CODE',
+          detail: 'Code TOTP à 6 chiffres invalide.',
+        },
+        { status: 400 },
+      );
+    }
+    const persisted = readMockBrowserSession() ?? mockUsers[1] ?? mockUsers[0];
+    if (!persisted) {
+      return HttpResponse.json(
+        { status: 401, code: 'UNAUTHORIZED', detail: 'Session introuvable.' },
+        { status: 401 },
+      );
+    }
+    const updatedUser: AuthUser = { ...persisted, mfaEnabled: true };
+    saveMockBrowserSession(updatedUser);
+    return HttpResponse.json({
+      accessToken: `mock-jwt-${updatedUser.id}`,
+      user: updatedUser,
+      mfaRequired: false,
+      mfaEnrollmentRequired: false,
       mfaChallengeToken: null,
     });
   }),

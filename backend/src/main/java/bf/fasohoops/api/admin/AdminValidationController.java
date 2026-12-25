@@ -20,7 +20,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -33,6 +35,57 @@ public class AdminValidationController {
 
     public AdminValidationController(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+    }
+
+    @GetMapping("/analytics")
+    @Operation(summary = "Indicateurs temps réel d'utilisateurs et d'adoption pour le propriétaire/admin FEBBA")
+    public OwnerAnalyticsDto getOwnerAnalytics() {
+        long totalAccounts = queryLong("SELECT COUNT(*) FROM accounts");
+        long newUsers24h = queryLong("SELECT COUNT(*) FROM accounts WHERE created_at >= NOW() - INTERVAL '24 hours'");
+        long newUsers7d = queryLong("SELECT COUNT(*) FROM accounts WHERE created_at >= NOW() - INTERVAL '7 days'");
+        long newUsers30d = queryLong("SELECT COUNT(*) FROM accounts WHERE created_at >= NOW() - INTERVAL '30 days'");
+        long emailVerifiedCount = queryLong("SELECT COUNT(*) FROM accounts WHERE email_verified = TRUE");
+        long mfaEnabledCount = queryLong("SELECT COUNT(*) FROM accounts WHERE mfa_enabled = TRUE");
+
+        Map<String, Long> byRole = new LinkedHashMap<>();
+        jdbc.query("SELECT role, COUNT(*) AS cnt FROM accounts GROUP BY role ORDER BY role ASC", rs -> {
+            byRole.put(rs.getString("role"), rs.getLong("cnt"));
+        });
+
+        Map<String, Long> byStatus = new LinkedHashMap<>();
+        jdbc.query("SELECT validation_status, COUNT(*) AS cnt FROM accounts GROUP BY validation_status ORDER BY validation_status ASC", rs -> {
+            byStatus.put(rs.getString("validation_status"), rs.getLong("cnt"));
+        });
+
+        long totalOffers = queryLong("SELECT COUNT(*) FROM club_offers");
+        long totalApplications = queryLong("SELECT COUNT(*) FROM offer_applications");
+        long totalEvents = queryLong("SELECT COUNT(*) FROM events");
+        long totalEventRegistrations = queryLong("SELECT COUNT(*) FROM event_registrations");
+        long totalMessages = queryLong("SELECT COUNT(*) FROM messages");
+        long activeConsents = queryLong("SELECT COUNT(*) FROM guardian_consents WHERE status = 'GRANTED' AND revoked_at IS NULL");
+
+        return new OwnerAnalyticsDto(
+                totalAccounts,
+                newUsers24h,
+                newUsers7d,
+                newUsers30d,
+                emailVerifiedCount,
+                mfaEnabledCount,
+                byRole,
+                byStatus,
+                totalOffers,
+                totalApplications,
+                totalEvents,
+                totalEventRegistrations,
+                totalMessages,
+                activeConsents,
+                Instant.now()
+        );
+    }
+
+    private long queryLong(String sql) {
+        Long value = jdbc.queryForObject(sql, Long.class);
+        return value == null ? 0L : value;
     }
 
     @GetMapping
@@ -163,5 +216,23 @@ public class AdminValidationController {
             String documentRef,
             String status,
             String notes
+    ) {}
+
+    public record OwnerAnalyticsDto(
+            long totalAccounts,
+            long newUsers24h,
+            long newUsers7d,
+            long newUsers30d,
+            long emailVerifiedCount,
+            long mfaEnabledCount,
+            Map<String, Long> byRole,
+            Map<String, Long> byStatus,
+            long totalOffers,
+            long totalApplications,
+            long totalEvents,
+            long totalEventRegistrations,
+            long totalMessages,
+            long activeConsents,
+            Instant generatedAt
     ) {}
 }

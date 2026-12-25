@@ -131,6 +131,24 @@ class PlatformDomainControllersSecurityTest {
                         .with(jwt().jwt(j -> j.subject(UUID.randomUUID().toString()).claim("role", "ADMIN").claim("mfa_verified", false))
                                 .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/admin/validations/analytics")
+                        .with(jwt().jwt(j -> j.subject(UUID.randomUUID().toString()).claim("role", "CLUB"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CLUB"))))
+                .andExpect(status().isForbidden());
+
+        when(jdbcTemplate.queryForObject(any(String.class), eq(Long.class))).thenReturn(15L);
+
+        mockMvc.perform(get("/api/v1/admin/validations/analytics")
+                        .with(jwt().jwt(j -> j.subject(UUID.randomUUID().toString()).claim("role", "ADMIN").claim("mfa_verified", true))
+                                .authorities(
+                                        new SimpleGrantedAuthority("ROLE_ADMIN"),
+                                        new SimpleGrantedAuthority("MFA_AUTHENTICATED")
+                                )))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAccounts").value(15))
+                .andExpect(jsonPath("$.newUsers7d").value(15))
+                .andExpect(jsonPath("$.generatedAt").isNotEmpty());
     }
 
     @Test

@@ -55,6 +55,17 @@ class AuthControllerTest {
     }
 
     @Test
+    void clubRegistrationAcceptsRoleSpecificFieldsAndStartsPending() throws Exception {
+        mvc.perform(post("/api/v1/auth/register").with(csrf()).contentType("application/json")
+                        .content("""
+                                {"email":"club@example.test","password":"strong-password-123","fullName":"AS Douanes","role":"CLUB","city":"Ouagadougou","league":"LNBB Élite","registrationNumber":"FEBBA-2026-01"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.user.role").value("CLUB"))
+                .andExpect(jsonPath("$.user.validationStatus").value("PENDING"));
+    }
+
+    @Test
     void registrationRejectsAdminRoleAtValidationBoundary() throws Exception {
         mvc.perform(post("/api/v1/auth/register").with(csrf()).contentType("application/json")
                         .content("""
