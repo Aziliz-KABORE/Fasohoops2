@@ -58,6 +58,24 @@ export interface AdminValidationItem {
   notes: string | null;
 }
 
+export interface OwnerAnalyticsDto {
+  totalAccounts: number;
+  newUsers24h: number;
+  newUsers7d: number;
+  newUsers30d: number;
+  emailVerifiedCount: number;
+  mfaEnabledCount: number;
+  byRole: Record<string, number>;
+  byStatus: Record<string, number>;
+  totalOffers: number;
+  totalApplications: number;
+  totalEvents: number;
+  totalEventRegistrations: number;
+  totalMessages: number;
+  activeConsents: number;
+  generatedAt: string;
+}
+
 export interface MessageItem {
   id: string;
   sender: 'me' | 'them';

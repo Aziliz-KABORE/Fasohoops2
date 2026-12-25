@@ -84,6 +84,7 @@ public class AuthService {
             throw new AuthFailure(409, "EMAIL_ALREADY_REGISTERED", "Cette adresse e-mail est déjà utilisée.");
         }
 
+        persistRoleProfile(id, role, request);
         issueEmailVerificationToken(id, email);
         auditService.record(id, "REGISTER", clientIp, "SUCCESS", request.role());
 
@@ -93,6 +94,47 @@ public class AuthService {
             return new IssuedSession(restrictedAccess, null, account, false, true, null);
         }
         return issue(account, UUID.randomUUID(), true);
+    }
+
+    private void persistRoleProfile(UUID id, UserRole role, RegisterRequest request) {
+        switch (role) {
+            case PLAYER -> jdbc.update("""
+                    INSERT INTO player_profiles(account_id, position, level, height_cm)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT (account_id) DO NOTHING
+                    """, id, trimToNull(request.position()), trimToNull(request.level()), request.heightCm());
+            case CLUB -> jdbc.update("""
+                    INSERT INTO club_profiles(account_id, club_name, city, league, registration_number)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT (account_id) DO NOTHING
+                    """, id,
+                    trimToNull(request.clubName()) != null ? request.clubName().trim() : request.fullName().trim(),
+                    request.city().trim(),
+                    trimToNull(request.league()),
+                    trimToNull(request.registrationNumber()));
+            case COACH -> jdbc.update("""
+                    INSERT INTO coach_profiles(account_id, certification_level, experience_years, specialty)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT (account_id) DO NOTHING
+                    """, id, trimToNull(request.certificationLevel()), request.experienceYears(), trimToNull(request.specialty()));
+            case AGENT -> jdbc.update("""
+                    INSERT INTO agent_profiles(account_id, agency_name, license_number)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT (account_id) DO NOTHING
+                    """, id, trimToNull(request.agencyName()), trimToNull(request.licenseNumber()));
+            case GUARDIAN -> jdbc.update("""
+                    INSERT INTO guardian_profiles(account_id)
+                    VALUES (?)
+                    ON CONFLICT (account_id) DO NOTHING
+                    """, id);
+            case ADMIN -> {
+                // ADMIN n'est jamais créé via l'inscription publique.
+            }
+        }
+    }
+
+    private static String trimToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     @Transactional(noRollbackFor = AuthFailure.class)
@@ -623,7 +665,28 @@ public class AuthService {
     public record IssuedSession(String accessToken, String refreshToken, Account user,
                                 boolean mfaRequired, boolean mfaEnrollmentRequired, String mfaChallengeToken) {}
     public record MfaEnrollmentResult(String secret, String otpauthUri, List<String> backupCodes) {}
-    public record RegisterRequest(String email, String password, String fullName, String role, String city) {}
+    public record RegisterRequest(
+            String email,
+            String password,
+            String fullName,
+            String role,
+            String city,
+            String position,
+            String level,
+            Integer heightCm,
+            String clubName,
+            String league,
+            String registrationNumber,
+            String certificationLevel,
+            Integer experienceYears,
+            String specialty,
+            String agencyName,
+            String licenseNumber) {
+        public RegisterRequest(String email, String password, String fullName, String role, String city) {
+            this(email, password, fullName, role, city,
+                    null, null, null, null, null, null, null, null, null, null, null);
+        }
+    }
     public record LoginRequest(String email, String password) {}
 
     public static class AuthFailure extends RuntimeException {

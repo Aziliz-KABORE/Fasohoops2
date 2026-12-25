@@ -184,6 +184,38 @@ export const platformHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
+  http.get(`${API_BASE}/admin/validations/analytics`, () =>
+    HttpResponse.json({
+      totalAccounts: mockUsers.length,
+      newUsers24h: 2,
+      newUsers7d: 5,
+      newUsers30d: mockUsers.length,
+      emailVerifiedCount: mockUsers.filter((u) => u.emailVerified).length,
+      mfaEnabledCount: mockUsers.filter((u) => u.mfaEnabled).length,
+      byRole: {
+        PLAYER: 1,
+        CLUB: 2,
+        COACH: 1,
+        AGENT: 1,
+        GUARDIAN: 1,
+        ADMIN: 1,
+      },
+      byStatus: {
+        PENDING: 1,
+        APPROVED: 3,
+        REJECTED: 1,
+        NOT_APPLICABLE: 2,
+      },
+      totalOffers: RECRUITMENT_OFFERS.length,
+      totalApplications: mockApplications.length,
+      totalEvents: BASKETBALL_EVENTS.length,
+      totalEventRegistrations: mockEventRegistrations.size,
+      totalMessages: mockThreads.reduce((sum, t) => sum + t.messages.length, 0),
+      activeConsents: 1,
+      generatedAt: new Date().toISOString(),
+    }),
+  ),
+
   http.get(`${API_BASE}/admin/validations`, ({ request }) => {
     const url = new URL(request.url);
     const status = url.searchParams.get('status');

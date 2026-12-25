@@ -1,6 +1,5 @@
 'use client';
 
-import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowRight, Briefcase, CreditCard, Lock, ShieldCheck, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -13,6 +12,7 @@ import { ROUTES } from '@/app/routes';
 import { AccountStatusBanner } from '@/shared/components/AccountStatusGate';
 import { fr } from '@/shared/i18n/fr';
 import { getStatusCapabilities } from '@/shared/lib/accountStatus';
+import { zodResolver } from '@/shared/lib/zodResolver';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
