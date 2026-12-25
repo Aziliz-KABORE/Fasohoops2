@@ -20,46 +20,39 @@ public class SubscriptionService {
         this.jdbc = jdbc;
     }
 
+    private Subscription mapSubscription(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new Subscription(
+                UUID.fromString(rs.getString("id")),
+                UUID.fromString(rs.getString("account_id")),
+                rs.getString("plan_id"),
+                rs.getString("status"),
+                rs.getObject("started_at", LocalDateTime.class),
+                rs.getObject("expires_at", LocalDateTime.class),
+                rs.getBoolean("auto_renew"),
+                rs.getObject("created_at", LocalDateTime.class),
+                rs.getObject("updated_at", LocalDateTime.class)
+        );
+    }
+
     public List<Subscription> getSubscriptionsByAccount(UUID accountId) {
         return jdbc.query(
                 "SELECT id, account_id, plan_id, status, started_at, expires_at, auto_renew, created_at, updated_at " +
                         "FROM subscriptions WHERE account_id = ? ORDER BY created_at DESC",
-                new Object[]{accountId},
-                (rs, rowNum) -> new Subscription(
-                        UUID.fromString(rs.getString("id")),
-                        UUID.fromString(rs.getString("account_id")),
-                        rs.getString("plan_id"),
-                        rs.getString("status"),
-                        rs.getObject("started_at", LocalDateTime.class),
-                        rs.getObject("expires_at", LocalDateTime.class),
-                        rs.getBoolean("auto_renew"),
-                        rs.getObject("created_at", LocalDateTime.class),
-                        rs.getObject("updated_at", LocalDateTime.class)
-                )
+                (rs, rowNum) -> mapSubscription(rs),
+                accountId
         );
     }
 
     public Subscription getSubscriptionById(UUID subscriptionId, UUID accountId) {
-        Subscription subscription = jdbc.queryForObject(
-                "SELECT id, account_id, plan_id, status, started_at, expires_at, auto_renew, created_at, updated_at " +
-                        "FROM subscriptions WHERE id = ? AND account_id = ?",
-                new Object[]{subscriptionId, accountId},
-                (rs, rowNum) -> new Subscription(
-                        UUID.fromString(rs.getString("id")),
-                        UUID.fromString(rs.getString("account_id")),
-                        rs.getString("plan_id"),
-                        rs.getString("status"),
-                        rs.getObject("started_at", LocalDateTime.class),
-                        rs.getObject("expires_at", LocalDateTime.class),
-                        rs.getBoolean("auto_renew"),
-                        rs.getObject("created_at", LocalDateTime.class),
-                        rs.getObject("updated_at", LocalDateTime.class)
+        return jdbc.query(
+                        "SELECT id, account_id, plan_id, status, started_at, expires_at, auto_renew, created_at, updated_at " +
+                                "FROM subscriptions WHERE id = ? AND account_id = ?",
+                        (rs, rowNum) -> mapSubscription(rs),
+                        subscriptionId, accountId
                 )
-        );
-        if (subscription == null) {
-            throw new AuthService.AuthFailure(404, SUBSCRIPTION_NOT_FOUND, "Abonnement introuvable.");
-        }
-        return subscription;
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new AuthService.AuthFailure(404, SUBSCRIPTION_NOT_FOUND, "Abonnement introuvable."));
     }
 
     @Transactional

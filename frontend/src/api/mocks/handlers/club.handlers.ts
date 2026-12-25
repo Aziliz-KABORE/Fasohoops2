@@ -74,7 +74,7 @@ export const clubHandlers = [
     });
   }),
 
-  http.get(`${API_BASE}/clubs/offers/{offerId}`, ({ params }) => {
+  http.get(`${API_BASE}/clubs/offers/:offerId`, ({ params }) => {
     const offerId = params['offerId'] as string;
     const mockOffers = [
       {

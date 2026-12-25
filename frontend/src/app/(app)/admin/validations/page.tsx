@@ -1,9 +1,12 @@
 'use client';
 
-import { CheckCircle2, FileCheck2, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, FileCheck2, Lock, ShieldCheck, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { useAuthSession } from '@/app/providers';
 import { ROUTES } from '@/app/routes';
+import { AccountStatusBanner } from '@/shared/components/AccountStatusGate';
+import { getStatusCapabilities } from '@/shared/lib/accountStatus';
 import { MOCK_VALIDATION_QUEUE, type ValidationRequestItem } from '@/shared/data/showcaseData';
 import { fr } from '@/shared/i18n/fr';
 import { cn } from '@/shared/lib/cn';
@@ -13,10 +16,13 @@ import { Card } from '@/shared/ui/Card';
 import { RequireRole } from '../../../guards/RequireRole';
 
 function AdminValidationsContent() {
+  const { user } = useAuthSession();
+  const capabilities = getStatusCapabilities(user);
   const [queue, setQueue] = useState<ValidationRequestItem[]>(MOCK_VALIDATION_QUEUE);
   const [filter, setFilter] = useState<'ALL' | ValidationRequestItem['status']>('ALL');
 
   const updateDecision = (id: string, status: 'APPROVED' | 'REJECTED') => {
+    if (!capabilities.canMutate) return;
     setQueue((prev) => prev.map((item) => (item.id === id ? { ...item, status } : item)));
   };
 
@@ -45,6 +51,12 @@ function AdminValidationsContent() {
           </Link>
         </div>
       </div>
+
+      <AccountStatusBanner
+        user={user}
+        pendingMessage="Votre compte administrateur FEBBA est en attente de co-validation. Les décisions d’homologation et les journaux d’accès mineurs sont désactivés."
+        approvedMessage="Habilitation fédérale active : vous pouvez approuver ou refuser les dossiers en attente."
+      />
 
       <div className="flex flex-wrap gap-2">
         {(
@@ -114,7 +126,7 @@ function AdminValidationsContent() {
               <Button
                 variant="primary"
                 size="sm"
-                disabled={item.status === 'APPROVED'}
+                disabled={!capabilities.canMutate || item.status === 'APPROVED'}
                 onClick={() => {
                   updateDecision(item.id, 'APPROVED');
                 }}
@@ -125,7 +137,7 @@ function AdminValidationsContent() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={item.status === 'REJECTED'}
+                disabled={!capabilities.canMutate || item.status === 'REJECTED'}
                 onClick={() => {
                   updateDecision(item.id, 'REJECTED');
                 }}
@@ -139,10 +151,15 @@ function AdminValidationsContent() {
       </div>
 
       <Card className="flex items-center gap-3 bg-slate-50 dark:bg-[#0D111D]">
-        <ShieldCheck className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+        {capabilities.canAccessMinors ? (
+          <ShieldCheck className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+        ) : (
+          <Lock className="h-5 w-5 text-amber-600" aria-hidden="true" />
+        )}
         <p className="text-xs text-slate-600 dark:text-slate-300">
-          Les décisions d&apos;homologation débloquent automatiquement la publication d&apos;offres
-          de recrutement pour les clubs validés.
+          {capabilities.canAccessMinors
+            ? "Les décisions d'homologation débloquent automatiquement la publication d'offres de recrutement pour les clubs validés."
+            : 'Audit des accès mineurs et décisions fédérales verrouillés tant que le compte administrateur n’est pas validé.'}
         </p>
       </Card>
     </div>

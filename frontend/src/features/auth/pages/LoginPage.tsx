@@ -1,14 +1,14 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowRight, KeyRound, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, KeyRound, Lock, ShieldCheck, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { mapToAppError } from '@/api/http/errorMapper';
 import { useAuthSession } from '@/app/providers';
-import { getHomeRouteForRole, ROUTES } from '@/app/routes';
+import { getPostLoginRedirect, readRedirectFromSearch, ROUTES } from '@/app/routes';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
@@ -34,12 +34,12 @@ export default function LoginPage() {
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotLoading, setForgotLoading] = useState(false);
 
-  const mocksEnabled = process.env.NEXT_PUBLIC_ENABLE_MOCKS === 'true';
+  const mocksEnabled =
+    process.env.NEXT_PUBLIC_ENABLE_MOCKS === 'true' && process.env.NODE_ENV !== 'production';
 
   const {
     register,
     setValue,
-    trigger,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
@@ -61,7 +61,9 @@ export default function LoginPage() {
       }
       if (data.accessToken && data.user) {
         setSession(data.accessToken, data.user);
-        router.replace(getHomeRouteForRole(data.user.role));
+        const from =
+          typeof window !== 'undefined' ? readRedirectFromSearch(window.location.search) : null;
+        router.replace(getPostLoginRedirect(data.user, from));
       }
     } catch (err) {
       setServerError(mapToAppError(err).message);
@@ -87,7 +89,9 @@ export default function LoginPage() {
       );
       if (data.accessToken && data.user) {
         setSession(data.accessToken, data.user);
-        router.replace(getHomeRouteForRole(data.user.role));
+        const from =
+          typeof window !== 'undefined' ? readRedirectFromSearch(window.location.search) : null;
+        router.replace(getPostLoginRedirect(data.user, from));
       }
     } catch (err) {
       setServerError(mapToAppError(err).message);
@@ -98,7 +102,10 @@ export default function LoginPage() {
 
   const onForgotSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!forgotEmail.trim()) return;
+    if (!forgotEmail.trim()) {
+      setServerError('Veuillez saisir une adresse e-mail valide.');
+      return;
+    }
     setForgotLoading(true);
     setServerError(null);
     try {
@@ -114,11 +121,11 @@ export default function LoginPage() {
 
   return (
     <div className="mx-auto max-w-lg px-4 py-12">
-      <Card className="animate-fade-up space-y-6">
+      <Card className="motion-safe:animate-fade-up space-y-6">
         <div className="space-y-2 text-center">
-          <div className="mx-auto inline-flex items-center gap-1.5 rounded-pill bg-orange-50 px-3 py-1 text-xs font-bold text-brand-orange dark:bg-orange-950/50 dark:text-brand-gold">
+          <div className="mx-auto inline-flex items-center gap-1.5 rounded-pill bg-orange-50 px-3 py-1 text-xs font-bold text-orange-800 dark:bg-orange-950/50 dark:text-brand-gold">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Espace sécurisé FEBBA</span>
+            <span>Connexion sécurisée FasoHoops.BF</span>
           </div>
           <h1 className="text-2xl font-extrabold text-brand-navy dark:text-white sm:text-3xl">
             {mfaChallengeToken
@@ -127,19 +134,27 @@ export default function LoginPage() {
                 ? 'Mot de passe oublié'
                 : 'Connexion'}
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             {mfaChallengeToken
               ? 'Entrez le code à 6 chiffres de votre application TOTP ou un code de secours.'
               : showForgot
                 ? 'Recevez un lien de réinitialisation par e-mail.'
-                : 'Accédez à votre tableau de bord et votre profil FasoHoops.BF'}
+                : 'Accédez à votre tableau de bord personnel, club ou fédéral.'}
           </p>
+        </div>
+
+        <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 dark:border-slate-700 dark:bg-[#0D111D] dark:text-slate-300">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange" aria-hidden="true" />
+          <span>
+            Double authentification (MFA) requise pour les comptes administrateurs FEBBA et
+            recommandée pour les clubs.
+          </span>
         </div>
 
         {serverError ? (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
           >
             {serverError}
           </div>
@@ -183,7 +198,7 @@ export default function LoginPage() {
             </Button>
             <button
               type="button"
-              className="w-full text-center text-xs font-semibold text-slate-600 hover:underline dark:text-slate-400"
+              className="w-full rounded-lg py-1 text-center text-xs font-semibold text-slate-600 hover:underline dark:text-slate-300"
               onClick={() => {
                 setMfaChallengeToken(null);
                 setMfaCode('');
@@ -216,7 +231,7 @@ export default function LoginPage() {
                 setShowForgot(false);
                 setServerError(null);
               }}
-              className="w-full text-center text-xs font-semibold text-slate-600 hover:underline dark:text-slate-400"
+              className="w-full rounded-lg py-1 text-center text-xs font-semibold text-slate-600 hover:underline dark:text-slate-300"
             >
               Retour à la connexion
             </button>
@@ -253,7 +268,7 @@ export default function LoginPage() {
                   setShowForgot(true);
                   setServerError(null);
                 }}
-                className="text-xs font-semibold text-brand-orange hover:underline"
+                className="rounded text-xs font-semibold text-brand-orange hover:underline"
               >
                 Mot de passe oublié ?
               </button>
@@ -269,7 +284,7 @@ export default function LoginPage() {
           <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-[#0D111D]">
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <Sparkles className="h-3.5 w-3.5 text-brand-orange" aria-hidden="true" />
-              <span>Accès rapide démonstration</span>
+              <span>Accès rapide démonstration (MSW)</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {demoAccounts.map((acc) => (
@@ -277,12 +292,9 @@ export default function LoginPage() {
                   key={acc.email}
                   type="button"
                   onClick={() => {
-                    void (async () => {
-                      setValue('email', acc.email, { shouldDirty: true, shouldValidate: false });
-                      setValue('password', acc.pass, { shouldDirty: true, shouldValidate: false });
-                      await trigger();
-                      setServerError(null);
-                    })();
+                    setValue('email', acc.email, { shouldDirty: true, shouldValidate: false });
+                    setValue('password', acc.pass, { shouldDirty: true, shouldValidate: false });
+                    setServerError(null);
                   }}
                   className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-brand-navy transition-colors hover:border-brand-orange hover:text-brand-orange dark:border-slate-700 dark:bg-surface-cardDark dark:text-slate-200"
                 >
@@ -293,7 +305,7 @@ export default function LoginPage() {
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-300">
           <span>
             Pas encore de compte ?{' '}
             <Link href={ROUTES.register} className="font-bold text-brand-orange hover:underline">

@@ -39,27 +39,17 @@ const config: Config = {
       },
       keyframes: {
         fadeUp: {
-          '0%': { opacity: '0', transform: 'translateY(14px)' },
+          '0%': { opacity: '0', transform: 'translateY(10px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
-        floatBall: {
-          '0%, 100%': { transform: 'translateY(0px) rotate(0deg)' },
-          '50%': { transform: 'translateY(-8px) rotate(6deg)' },
-        },
-        pulseGlow: {
-          '0%, 100%': { opacity: '0.55', transform: 'scale(1)' },
-          '50%': { opacity: '0.9', transform: 'scale(1.04)' },
-        },
-        courtDraw: {
-          '0%': { strokeDashoffset: '420' },
-          '100%': { strokeDashoffset: '0' },
+        heroEnter: {
+          '0%': { opacity: '0', transform: 'translateY(10px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
         },
       },
       animation: {
-        'fade-up': 'fadeUp 480ms cubic-bezier(0.16, 1, 0.3, 1) both',
-        'float-ball': 'floatBall 4.5s ease-in-out infinite',
-        'pulse-glow': 'pulseGlow 3.2s ease-in-out infinite',
-        'court-draw': 'courtDraw 1.8s ease-out forwards',
+        'fade-up': 'fadeUp 460ms cubic-bezier(0.16, 1, 0.3, 1) both',
+        'hero-enter': 'heroEnter 500ms cubic-bezier(0.16, 1, 0.3, 1) both',
       },
     },
   },

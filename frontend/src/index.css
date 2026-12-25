@@ -11,6 +11,8 @@
     --fh-accent: #e8590c;
     --fh-gold: #f2a93b;
     --fh-border: #e2e8f0;
+    --hero-bg: linear-gradient(135deg, #ffffff 0%, #fff7ed 55%, #f8fafc 100%);
+    --hero-accent: #c2410c;
   }
 
   .dark {
@@ -21,6 +23,8 @@
     --fh-accent: #e8590c;
     --fh-gold: #f2a93b;
     --fh-border: #262e49;
+    --hero-bg: linear-gradient(135deg, #111629 0%, #161d35 60%, #0f1526 100%);
+    --hero-accent: #f2a93b;
   }
 
   html {

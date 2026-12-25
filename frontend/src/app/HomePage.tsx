@@ -37,29 +37,30 @@ export function HomePage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-14 px-4 py-8 sm:px-6">
-      {/* Arena Hero */}
-      <section className="relative overflow-hidden rounded-3xl bg-brand-navy px-6 py-12 text-white shadow-elevated sm:px-12 sm:py-16 lg:py-20">
+      {/* Arena Hero — blended theme-aware background with guaranteed AA contrast */}
+      <section
+        style={{ backgroundImage: 'var(--hero-bg)' }}
+        className="relative isolate overflow-hidden rounded-3xl border border-slate-200/80 px-5 py-10 text-brand-navy shadow-card dark:border-slate-800 dark:text-white sm:px-12 sm:py-16 lg:py-20"
+      >
         <BasketballCourtHero />
 
         <div className="relative z-10 max-w-2xl space-y-6">
-          <div className="animate-fade-up inline-flex items-center gap-2 rounded-pill border border-brand-gold/30 bg-white/10 px-3.5 py-1.5 text-xs font-bold tracking-wide text-brand-gold backdrop-blur-sm">
+          <div className="motion-safe:animate-fade-up inline-flex items-center gap-2 rounded-pill border border-orange-200 bg-orange-50 px-3.5 py-1.5 text-xs font-bold tracking-wide text-orange-800 dark:border-brand-gold/30 dark:bg-white/10 dark:text-brand-gold">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Fédération Burkinabè de Basketball · Saison 2026-2027</span>
           </div>
 
-          <h1 className="animate-fade-up stagger-1 text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
+          <h1 className="motion-safe:animate-fade-up stagger-1 text-3xl font-extrabold leading-[1.1] tracking-tight text-brand-navy dark:text-white sm:text-5xl lg:text-6xl">
             Révélez les talents du{' '}
-            <span className="bg-gradient-to-r from-brand-orange to-brand-gold bg-clip-text text-transparent">
-              basketball burkinabè.
-            </span>
+            <span className="text-brand-orange dark:text-brand-gold">basketball burkinabè.</span>
           </h1>
 
-          <p className="animate-fade-up stagger-2 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">
+          <p className="motion-safe:animate-fade-up stagger-2 max-w-xl text-base leading-relaxed text-slate-700 dark:text-slate-200 sm:text-lg">
             Annuaire officiel des joueurs, détections nationales, offres de recrutement certifiées
             et statistiques de la Ligue — conçu pour propulser chaque joueur vers le haut niveau.
           </p>
 
-          <div className="animate-fade-up stagger-3 flex flex-wrap items-center gap-3 pt-1">
+          <div className="motion-safe:animate-fade-up stagger-3 flex flex-wrap items-center gap-3 pt-1">
             <Link href={ROUTES.players}>
               <Button size="lg" variant="primary" className="rounded-pill px-7">
                 Explorer les joueurs
@@ -70,7 +71,7 @@ export function HomePage() {
               <Button
                 size="lg"
                 variant="outline"
-                className="rounded-pill border-white/25 bg-white/5 text-white hover:bg-white/15"
+                className="rounded-pill border-slate-300 bg-white/80 text-brand-navy hover:bg-slate-100 dark:border-white/25 dark:bg-white/5 dark:text-white dark:hover:bg-white/15"
               >
                 Voir les offres
               </Button>
@@ -79,7 +80,7 @@ export function HomePage() {
               <Button
                 size="lg"
                 variant="ghost"
-                className="rounded-pill text-brand-gold hover:bg-white/10"
+                className="rounded-pill text-brand-orange hover:bg-orange-50 dark:text-brand-gold dark:hover:bg-white/10"
               >
                 Créer un compte
               </Button>
@@ -88,17 +89,19 @@ export function HomePage() {
         </div>
 
         {/* Scoreboard Telemetry Bar */}
-        <div className="animate-fade-up stagger-4 relative z-10 mt-10 grid grid-cols-2 gap-3 border-t border-white/15 pt-8 sm:grid-cols-4">
+        <div className="motion-safe:animate-fade-up stagger-4 relative z-10 mt-10 grid grid-cols-2 gap-3 border-t border-slate-200/80 pt-8 dark:border-white/15 sm:grid-cols-4">
           {platformHighlights.map((stat) => (
             <div
               key={stat.label}
-              className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-sm"
+              className="rounded-2xl border border-slate-200/80 bg-white/85 px-4 py-3 backdrop-blur-sm dark:border-white/10 dark:bg-white/5"
             >
-              <span className="block text-2xl font-extrabold text-brand-gold sm:text-3xl">
+              <span className="block text-2xl font-extrabold text-brand-orange dark:text-brand-gold sm:text-3xl">
                 {stat.value}
               </span>
-              <span className="mt-0.5 block text-xs font-bold text-white">{stat.label}</span>
-              <span className="text-[11px] text-slate-300">{stat.note}</span>
+              <span className="mt-0.5 block text-xs font-bold text-brand-navy dark:text-white">
+                {stat.label}
+              </span>
+              <span className="text-[11px] text-slate-600 dark:text-slate-300">{stat.note}</span>
             </div>
           ))}
         </div>

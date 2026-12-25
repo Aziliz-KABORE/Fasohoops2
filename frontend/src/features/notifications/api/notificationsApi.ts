@@ -7,10 +7,10 @@ export const notificationsApi = {
     return res.data;
   },
   unreadCount: async (): Promise<number> => {
-    const res = await axiosClient.get<{ count: number }>(
+    const res = await axiosClient.get<number | { count: number }>(
       `${API_BASE}${NOTIFICATION_ENDPOINTS.unreadCount}`,
     );
-    return res.data.count;
+    return typeof res.data === 'number' ? res.data : res.data.count;
   },
   detail: async (id: string): Promise<Notification> => {
     const res = await axiosClient.get<Notification>(

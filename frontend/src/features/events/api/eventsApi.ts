@@ -7,13 +7,15 @@ import {
   type EventUpdateRequest,
 } from '@/api/contract';
 import { axiosClient } from '@/api/http/axiosClient';
+import type { PageResponse } from '@/api/http/types';
 
 export const eventsApi = {
   list: async (params?: EventSearchParams): Promise<Event[]> => {
-    const res = await axiosClient.get<Event[]>(`${API_BASE}${EVENT_ENDPOINTS.list}`, {
-      params,
-    });
-    return res.data;
+    const res = await axiosClient.get<PageResponse<Event> | Event[]>(
+      `${API_BASE}${EVENT_ENDPOINTS.list}`,
+      { params },
+    );
+    return Array.isArray(res.data) ? res.data : res.data.content;
   },
   detail: async (id: string): Promise<Event> => {
     const res = await axiosClient.get<Event>(`${API_BASE}${EVENT_ENDPOINTS.detail(id)}`);

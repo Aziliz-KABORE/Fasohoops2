@@ -10,6 +10,7 @@ export interface AuthUser {
   fullName: string;
   role: UserRole;
   validationStatus: AccountValidationStatus;
+  rejectionReason?: string | null;
   emailVerified?: boolean;
   mfaEnabled?: boolean;
 }
