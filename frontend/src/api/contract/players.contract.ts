@@ -65,30 +65,32 @@ export interface ModerationResult {
   moderationStatus: PlayerModerationStatus;
 }
 
-// Legacy showcase mocks — les endpoints publics recherche/détail sont bloqués.
+// Synthèse publique/recruteur alignée sur PlayersDirectoryController & MSW mocks
 export interface PlayerSummary {
   id: string;
+  displayName?: string;
   fullName: string;
-  position: PlayerPosition;
-  level: PlayerLevel;
+  position: PlayerPosition | null;
+  level: PlayerLevel | null;
   heightCm: number | null;
-  age: number | null;
-  city: string;
+  age?: number | null;
+  city: string | null;
   clubName: string | null;
   febbaLicensed: boolean;
   contactVisible: boolean;
   avatarUrl: string | null;
-  pts: number;
-  reb: number;
-  ast: number;
+  pts?: number | null;
+  reb?: number | null;
+  ast?: number | null;
 }
 
 export interface PlayerDetail extends PlayerSummary {
   weightKg: number | null;
   nationality: string;
-  licenseNumber: string | null;
-  bio: string;
+  licenseNumber?: string | null;
+  bio: string | null;
   videoUrl: string | null;
+  goals?: string[];
   contactEmail?: string;
   contactPhone?: string;
 }

@@ -27,8 +27,12 @@ const levelMeta: Record<
 };
 
 export function PlayerCard({ player }: { player: PlayerSummary }) {
-  const initial = player.fullName.charAt(0).toUpperCase();
-  const levelInfo = levelMeta[player.level];
+  const displayName = player.displayName ?? player.fullName;
+  const initial = displayName.charAt(0).toUpperCase();
+  const levelInfo = player.level
+    ? levelMeta[player.level]
+    : { label: 'Non précisé', tone: 'neutral' as const };
+  const positionLabel = player.position ? positionLabels[player.position] : 'Poste à préciser';
 
   return (
     <Link href={ROUTES.playerDetail(player.id)} className="group block focus-visible:outline-none">
@@ -40,10 +44,10 @@ export function PlayerCard({ player }: { player: PlayerSummary }) {
             </div>
             <div>
               <h2 className="text-base font-extrabold text-brand-navy transition-colors group-hover:text-brand-orange dark:text-white">
-                {player.fullName}
+                {displayName}
               </h2>
               <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                {positionLabels[player.position]}
+                {positionLabel}
               </p>
             </div>
           </div>
@@ -68,7 +72,7 @@ export function PlayerCard({ player }: { player: PlayerSummary }) {
           <div className="flex gap-4">
             <div>
               <span className="block text-base font-extrabold text-brand-navy dark:text-white">
-                {player.pts.toFixed(1)}
+                {typeof player.pts === 'number' ? player.pts.toFixed(1) : '—'}
               </span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 PTS
@@ -76,7 +80,7 @@ export function PlayerCard({ player }: { player: PlayerSummary }) {
             </div>
             <div>
               <span className="block text-base font-extrabold text-brand-navy dark:text-white">
-                {player.reb.toFixed(1)}
+                {typeof player.reb === 'number' ? player.reb.toFixed(1) : '—'}
               </span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 REB
@@ -84,7 +88,7 @@ export function PlayerCard({ player }: { player: PlayerSummary }) {
             </div>
             <div>
               <span className="block text-base font-extrabold text-brand-navy dark:text-white">
-                {player.ast.toFixed(1)}
+                {typeof player.ast === 'number' ? player.ast.toFixed(1) : '—'}
               </span>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 AST

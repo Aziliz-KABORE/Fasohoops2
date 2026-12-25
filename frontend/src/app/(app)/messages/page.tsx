@@ -1,21 +1,61 @@
 'use client';
 
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Search, Send, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { mapToAppError } from '@/api/http/errorMapper';
+import { messagingApi } from '@/api/platform/platformApi';
 import { ROUTES } from '@/app/routes';
-import { MOCK_MESSAGE_THREADS, type MessageThread } from '@/shared/data/showcaseData';
 import { cn } from '@/shared/lib/cn';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 
 export default function MessagesRoute() {
-  const [threads, setThreads] = useState<MessageThread[]>(MOCK_MESSAGE_THREADS);
-  const [selectedId, setSelectedId] = useState<string>(MOCK_MESSAGE_THREADS[0]?.id ?? '');
+  const queryClient = useQueryClient();
+  const [selectedId, setSelectedId] = useState<string>('');
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState('');
   const [mobileShowChat, setMobileShowChat] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  const { data: threads = [], isLoading } = useQuery({
+    queryKey: ['messages-threads'],
+    queryFn: () => messagingApi.listThreads(),
+    refetchInterval: 15_000,
+  });
+
+  const { data: contacts = [] } = useQuery({
+    queryKey: ['messages-contacts'],
+    queryFn: () => messagingApi.listContacts(),
+  });
+
+  const sendMutation = useMutation({
+    mutationFn: ({ threadId, text }: { threadId: string; text: string }) =>
+      messagingApi.sendMessage(threadId, text),
+    onSuccess: async () => {
+      setDraft('');
+      setSendError(null);
+      await queryClient.invalidateQueries({ queryKey: ['messages-threads'] });
+    },
+    onError: (err) => {
+      setSendError(mapToAppError(err).message);
+    },
+  });
+
+  const startMutation = useMutation({
+    mutationFn: (recipientAccountId: string) =>
+      messagingApi.startThread({
+        recipientAccountId,
+        initialMessage: 'Bonjour, je souhaite échanger au sujet du recrutement FasoHoops.',
+      }),
+    onSuccess: async (created) => {
+      setSelectedId(created.id);
+      setMobileShowChat(true);
+      await queryClient.invalidateQueries({ queryKey: ['messages-threads'] });
+    },
+  });
 
   const visibleThreads = threads.filter((t) => {
     const q = search.trim().toLowerCase();
@@ -28,28 +68,7 @@ export default function MessagesRoute() {
     e.preventDefault();
     const content = draft.trim();
     if (!content || !activeThread) return;
-
-    setThreads((prev) =>
-      prev.map((thr) =>
-        thr.id === activeThread.id
-          ? {
-              ...thr,
-              unreadCount: 0,
-              lastTimestamp: 'À l’instant',
-              messages: [
-                ...thr.messages,
-                {
-                  id: `msg-${String(Date.now())}`,
-                  sender: 'me',
-                  text: content,
-                  time: 'À l’instant',
-                },
-              ],
-            }
-          : thr,
-      ),
-    );
-    setDraft('');
+    sendMutation.mutate({ threadId: activeThread.id, text: content });
   };
 
   return (
@@ -60,7 +79,7 @@ export default function MessagesRoute() {
             Messagerie Recrutement
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Échanges directs entre joueurs, clubs homologués, tuteurs et direction FEBBA.
+            Échanges directs sécurisés entre joueurs, clubs homologués, tuteurs et direction FEBBA.
           </p>
         </div>
         <Link href={ROUTES.offers}>
@@ -95,52 +114,70 @@ export default function MessagesRoute() {
             />
           </div>
 
-          <div className="space-y-2">
-            {visibleThreads.map((thr) => {
-              const selected = activeThread?.id === thr.id;
-              return (
-                <button
-                  key={thr.id}
-                  type="button"
+          {isLoading ? (
+            <p className="text-xs text-slate-500">Chargement des conversations...</p>
+          ) : visibleThreads.length === 0 ? (
+            <div className="space-y-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600 dark:bg-[#0D111D] dark:text-slate-300">
+              <p>Aucune conversation active.</p>
+              {contacts.slice(0, 3).map((c) => (
+                <Button
+                  key={c.id}
+                  variant="outline"
+                  size="sm"
+                  className="w-full justify-start"
                   onClick={() => {
-                    setSelectedId(thr.id);
-                    setMobileShowChat(true);
-                    setThreads((prev) =>
-                      prev.map((item) => (item.id === thr.id ? { ...item, unreadCount: 0 } : item)),
-                    );
+                    startMutation.mutate(c.id);
                   }}
-                  className={cn(
-                    'w-full rounded-2xl border p-3 text-left transition-colors',
-                    selected
-                      ? 'border-brand-orange bg-orange-50/70 dark:bg-orange-950/30'
-                      : 'border-slate-200/80 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-[#0D111D]',
-                  )}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-bold text-brand-navy dark:text-white">
-                      {thr.contactName}
-                    </p>
-                    <span className="text-[11px] font-medium text-slate-400">
-                      {thr.lastTimestamp}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {thr.clubOrOrg}
-                  </p>
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <p className="truncate text-xs text-slate-600 dark:text-slate-300">
-                      {thr.messages[thr.messages.length - 1]?.text}
-                    </p>
-                    {thr.unreadCount > 0 ? (
-                      <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-brand-orange px-1.5 text-[10px] font-extrabold text-white">
-                        {thr.unreadCount}
+                  Écrire à {c.displayName} ({c.city})
+                </Button>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {visibleThreads.map((thr) => {
+                const selected = activeThread?.id === thr.id;
+                return (
+                  <button
+                    key={thr.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedId(thr.id);
+                      setMobileShowChat(true);
+                    }}
+                    className={cn(
+                      'w-full rounded-2xl border p-3 text-left transition-colors',
+                      selected
+                        ? 'border-brand-orange bg-orange-50/70 dark:bg-orange-950/30'
+                        : 'border-slate-200/80 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-[#0D111D]',
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-bold text-brand-navy dark:text-white">
+                        {thr.contactName}
+                      </p>
+                      <span className="text-[11px] font-medium text-slate-400">
+                        {new Date(thr.lastTimestamp).toLocaleDateString('fr-FR')}
                       </span>
-                    ) : null}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                    </div>
+                    <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                      {thr.clubOrOrg}
+                    </p>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <p className="truncate text-xs text-slate-600 dark:text-slate-300">
+                        {thr.messages[thr.messages.length - 1]?.text}
+                      </p>
+                      {thr.unreadCount > 0 ? (
+                        <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-brand-orange px-1.5 text-[10px] font-extrabold text-white">
+                          {thr.unreadCount}
+                        </span>
+                      ) : null}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </Card>
 
         {/* Active Chat Pane */}
@@ -204,11 +241,20 @@ export default function MessagesRoute() {
                       {msg.text}
                     </div>
                     <span className="mt-1 px-1 text-[10px] font-medium text-slate-400">
-                      {msg.time}
+                      {new Date(msg.createdAt).toLocaleTimeString('fr-FR', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
                     </span>
                   </div>
                 ))}
               </div>
+
+              {sendError ? (
+                <p role="alert" className="mb-2 text-xs font-semibold text-red-600">
+                  {sendError}
+                </p>
+              ) : null}
 
               <form
                 onSubmit={handleSendMessage}
@@ -224,7 +270,11 @@ export default function MessagesRoute() {
                   }}
                   className="min-h-[44px] flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3.5 text-sm text-brand-navy focus:border-brand-orange focus:outline-none dark:border-slate-700 dark:bg-[#0D111D] dark:text-white"
                 />
-                <Button type="submit" variant="primary" disabled={!draft.trim()}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={!draft.trim() || sendMutation.isPending}
+                >
                   <Send className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">Envoyer</span>
                 </Button>
@@ -232,7 +282,7 @@ export default function MessagesRoute() {
             </>
           ) : (
             <p className="m-auto text-sm text-slate-500">
-              Sélectionnez une conversation pour commencer.
+              Sélectionnez ou démarrez une conversation pour commencer.
             </p>
           )}
         </Card>

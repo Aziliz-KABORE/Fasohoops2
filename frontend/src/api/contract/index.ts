@@ -12,3 +12,5 @@ export * from './events.contract';
 export * from './notifications.contract';
 export * from './players.contract';
 export * from './payments.contract';
+export * from './platform.contract';
+export * from './stats.contract';

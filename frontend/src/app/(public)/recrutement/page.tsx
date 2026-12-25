@@ -1,5 +1,6 @@
 'use client';
 
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   Briefcase,
@@ -13,50 +14,88 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import type { PlayerLevel, PlayerPosition } from '@/api/contract';
+import type { ClubOffer, PlayerLevel, PlayerPosition } from '@/api/contract';
+import { mapToAppError } from '@/api/http/errorMapper';
+import { clubPlatformApi } from '@/api/platform/platformApi';
 import { useAuthSession } from '@/app/providers';
 import { ROUTES } from '@/app/routes';
-import {
-  LEVEL_LABELS,
-  POSITION_LABELS,
-  RECRUITMENT_OFFERS,
-  type RecruitmentOfferItem,
-} from '@/shared/data/showcaseData';
+import { LEVEL_LABELS, POSITION_LABELS } from '@/shared/data/showcaseData';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { ErrorState } from '@/shared/ui/ErrorState';
+import { Skeleton } from '@/shared/ui/Skeleton';
 
 export default function OffersPage() {
   const { user } = useAuthSession();
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [position, setPosition] = useState<PlayerPosition | ''>('');
   const [level, setLevel] = useState<PlayerLevel | ''>('');
-  const [appliedIds, setAppliedIds] = useState<string[]>([]);
-  const [selectedOffer, setSelectedOffer] = useState<RecruitmentOfferItem | null>(null);
+  const [selectedOffer, setSelectedOffer] = useState<ClubOffer | null>(null);
   const [motivation, setMotivation] = useState('');
+  const [applyError, setApplyError] = useState<string | null>(null);
 
-  const filteredOffers = RECRUITMENT_OFFERS.filter((offer) => {
+  const {
+    data: offers = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ['club-offers', position, level],
+    queryFn: () =>
+      clubPlatformApi.listOffers({
+        position: position || undefined,
+        level: level || undefined,
+      }),
+    refetchInterval: 30_000,
+  });
+
+  const { data: myApplications = [] } = useQuery({
+    queryKey: ['my-offer-applications', user?.id],
+    queryFn: () => clubPlatformApi.listMyApplications(),
+    enabled: Boolean(user),
+  });
+
+  const appliedOfferIds = new Set(myApplications.map((app) => app.offerId));
+
+  const applyMutation = useMutation({
+    mutationFn: ({ offerId, text }: { offerId: string; text: string }) =>
+      clubPlatformApi.applyToOffer(offerId, text),
+    onSuccess: async () => {
+      setMotivation('');
+      setSelectedOffer(null);
+      setApplyError(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['club-offers'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-offer-applications'] }),
+        queryClient.invalidateQueries({ queryKey: ['platform-stats-overview'] }),
+      ]);
+    },
+    onError: (err) => {
+      setApplyError(mapToAppError(err).message);
+    },
+  });
+
+  const filteredOffers = offers.filter((offer) => {
     const q = search.trim().toLowerCase();
     if (
       q &&
       !offer.title.toLowerCase().includes(q) &&
-      !offer.clubName.toLowerCase().includes(q) &&
-      !offer.city.toLowerCase().includes(q)
+      !(offer.clubName ?? '').toLowerCase().includes(q) &&
+      !(offer.city ?? '').toLowerCase().includes(q)
     ) {
       return false;
     }
-    if (position && offer.position !== position) return false;
-    if (level && offer.level !== level) return false;
     return true;
   });
 
   const submitApplication = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!selectedOffer) return;
-    setAppliedIds((prev) => (prev.includes(selectedOffer.id) ? prev : [...prev, selectedOffer.id]));
-    setMotivation('');
-    setSelectedOffer(null);
+    if (!selectedOffer || motivation.trim().length < 10) return;
+    applyMutation.mutate({ offerId: selectedOffer.id, text: motivation.trim() });
   };
 
   return (
@@ -68,8 +107,8 @@ export default function OffersPage() {
             Offres de recrutement &amp; Essais
           </h1>
           <p className="max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-            Consultez les postes recherchés par les clubs homologués du Burkina Faso et manifestez
-            votre intérêt en un clic.
+            Consultez les postes publiés en direct par les clubs homologués du Burkina Faso et
+            envoyez votre candidature.
           </p>
         </div>
 
@@ -130,7 +169,19 @@ export default function OffersPage() {
         </select>
       </div>
 
-      {filteredOffers.length === 0 ? (
+      {isLoading ? (
+        <div className="grid gap-5 md:grid-cols-2">
+          <Skeleton className="h-56 w-full rounded-2xl" />
+          <Skeleton className="h-56 w-full rounded-2xl" />
+        </div>
+      ) : isError ? (
+        <ErrorState
+          message={mapToAppError(error).message}
+          onRetry={() => {
+            void refetch();
+          }}
+        />
+      ) : filteredOffers.length === 0 ? (
         <EmptyState
           description="Aucune offre ne correspond aux critères sélectionnés."
           action={
@@ -149,21 +200,19 @@ export default function OffersPage() {
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
           {filteredOffers.map((offer) => {
-            const hasApplied = appliedIds.includes(offer.id);
+            const hasApplied = appliedOfferIds.has(offer.id);
             return (
               <Card key={offer.id} interactive className="flex flex-col justify-between space-y-5">
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Badge tone="orange">{POSITION_LABELS[offer.position]}</Badge>
-                      <Badge tone="gold">{offer.contractType}</Badge>
+                      <Badge tone="gold">{LEVEL_LABELS[offer.level]}</Badge>
                     </div>
-                    {offer.clubVerified ? (
-                      <Badge tone="success">
-                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                        Club FEBBA
-                      </Badge>
-                    ) : null}
+                    <Badge tone="success">
+                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      Club FEBBA
+                    </Badge>
                   </div>
 
                   <div>
@@ -173,15 +222,15 @@ export default function OffersPage() {
                     <p className="mt-1 flex flex-wrap items-center gap-3 text-xs font-medium text-slate-500 dark:text-slate-400">
                       <span className="inline-flex items-center gap-1">
                         <Building2 className="h-3.5 w-3.5 text-brand-orange" aria-hidden="true" />
-                        {offer.clubName}
+                        {offer.clubName ?? 'Club homologué'}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <MapPin className="h-3.5 w-3.5 text-brand-orange" aria-hidden="true" />
-                        {offer.city}
+                        {offer.city ?? 'Burkina Faso'}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Clock className="h-3.5 w-3.5 text-brand-orange" aria-hidden="true" />
-                        Limite : {offer.deadline}
+                        Publiée le {new Date(offer.createdAt).toLocaleDateString('fr-FR')}
                       </span>
                     </p>
                   </div>
@@ -189,27 +238,12 @@ export default function OffersPage() {
                   <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                     {offer.description}
                   </p>
-
-                  <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-xs dark:bg-[#0D111D]">
-                    <div>
-                      <span className="text-slate-400">Niveau requis</span>
-                      <p className="font-bold text-brand-navy dark:text-white">
-                        {LEVEL_LABELS[offer.level]}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-slate-400">Conditions</span>
-                      <p className="font-bold text-brand-navy dark:text-white">
-                        {offer.compensation}
-                      </p>
-                    </div>
-                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <Users className="h-4 w-4 text-brand-orange" aria-hidden="true" />
-                    {offer.applicantsCount + (hasApplied ? 1 : 0)} candidatures
+                    {offer.applicantsCount ?? 0} candidature(s)
                   </span>
 
                   {hasApplied ? (
@@ -224,11 +258,13 @@ export default function OffersPage() {
                         </Button>
                       </Link>
                     </div>
-                  ) : (
+                  ) : user ? (
                     <Button
                       variant="primary"
                       size="sm"
+                      disabled={user.id === offer.clubAccountId}
                       onClick={() => {
+                        setApplyError(null);
                         setSelectedOffer(offer);
                       }}
                     >
@@ -236,6 +272,12 @@ export default function OffersPage() {
                       Postuler à l&apos;offre
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
+                  ) : (
+                    <Link href={ROUTES.login}>
+                      <Button variant="primary" size="sm">
+                        Se connecter pour postuler
+                      </Button>
+                    </Link>
                   )}
                 </div>
               </Card>
@@ -256,28 +298,37 @@ export default function OffersPage() {
               id="apply-offer-title"
               className="text-xl font-extrabold text-brand-navy dark:text-white"
             >
-              Postuler — {selectedOffer.clubName}
+              Postuler — {selectedOffer.clubName ?? 'Club homologué'}
             </h2>
             <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Offre : {selectedOffer.title}
             </p>
+            {applyError ? (
+              <p
+                role="alert"
+                className="rounded-xl bg-red-50 p-3 text-xs font-semibold text-red-700"
+              >
+                {applyError}
+              </p>
+            ) : null}
             <form onSubmit={submitApplication} className="space-y-4">
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="apply-motivation"
                   className="text-sm font-semibold text-brand-navy dark:text-slate-200"
                 >
-                  Note au recruteur (disponibilité, club actuel, points forts)
+                  Note au recruteur (minimum 10 caractères)
                 </label>
                 <textarea
                   id="apply-motivation"
                   rows={4}
                   required
+                  minLength={10}
                   value={motivation}
                   onChange={(e) => {
                     setMotivation(e.target.value);
                   }}
-                  placeholder="Ex. Disponible pour la séance d'essai ce week-end, 19.4 PTS de moyenne en saison régulière..."
+                  placeholder="Ex. Disponible pour la séance d'essai ce week-end, expérience LNBB..."
                   className="rounded-xl border border-slate-300 bg-white p-3 text-sm text-brand-navy focus:border-brand-orange focus:outline-none dark:border-slate-700 dark:bg-[#0D111D] dark:text-white"
                 />
               </div>
@@ -291,7 +342,7 @@ export default function OffersPage() {
                 >
                   Annuler
                 </Button>
-                <Button type="submit" variant="primary">
+                <Button type="submit" variant="primary" loading={applyMutation.isPending}>
                   Envoyer ma candidature
                 </Button>
               </div>

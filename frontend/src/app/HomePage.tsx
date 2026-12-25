@@ -1,5 +1,6 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
   ArrowRight,
@@ -14,26 +15,77 @@ import {
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
-import { mockPlayers } from '@/api/mocks/db';
-import { ROUTES } from './routes';
+import { API_BASE, PLAYER_ENDPOINTS, type PlayerSummary } from '@/api/contract';
+import { axiosClient } from '@/api/http/axiosClient';
+import type { PageResponse } from '@/api/http/types';
+import { clubPlatformApi, statsApi } from '@/api/platform/platformApi';
+import { eventsApi } from '@/features/events/api/eventsApi';
 import { BasketballCourtHero } from '@/shared/components/BasketballCourtHero';
-import { BASKETBALL_EVENTS, POSITION_LABELS, RECRUITMENT_OFFERS } from '@/shared/data/showcaseData';
+import { POSITION_LABELS } from '@/shared/data/showcaseData';
 import { formatHeightCm } from '@/shared/lib/formatters';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
-
-const platformHighlights = [
-  { label: 'Joueurs licenciés', value: '320+', note: 'Profils vérifiés' },
-  { label: 'Clubs homologués', value: '24', note: 'LNBB & Divisions' },
-  { label: 'Régions actives', value: '13', note: 'Tout le Burkina' },
-  { label: 'Dossiers mineurs', value: '100%', note: 'Consentement tuteur' },
-];
+import { ROUTES } from './routes';
 
 export function HomePage() {
-  const featuredPlayers = mockPlayers.slice(0, 3);
-  const featuredOffers = RECRUITMENT_OFFERS.slice(0, 2);
-  const nextEvent = BASKETBALL_EVENTS[0];
+  const { data: stats } = useQuery({
+    queryKey: ['platform-stats-overview'],
+    queryFn: () => statsApi.getOverview(),
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
+
+  const { data: playersPage } = useQuery({
+    queryKey: ['home-featured-players'],
+    queryFn: async () => {
+      const res = await axiosClient.get<PageResponse<PlayerSummary>>(
+        `${API_BASE}${PLAYER_ENDPOINTS.list}`,
+        { params: { page: 0, size: 3 } },
+      );
+      return res.data;
+    },
+    refetchInterval: 30_000,
+  });
+
+  const { data: offers = [] } = useQuery({
+    queryKey: ['home-featured-offers'],
+    queryFn: () => clubPlatformApi.listOffers(),
+    refetchInterval: 30_000,
+  });
+
+  const { data: events = [] } = useQuery({
+    queryKey: ['home-next-event'],
+    queryFn: () => eventsApi.list({ isPublic: true }),
+    refetchInterval: 30_000,
+  });
+
+  const featuredPlayers = (playersPage?.content ?? []).slice(0, 3);
+  const featuredOffers = offers.slice(0, 2);
+  const nextEvent = events[0] ?? null;
+
+  const platformHighlights = [
+    {
+      label: 'Joueurs inscrits',
+      value: stats ? String(stats.totalPlayers) : '—',
+      note: stats ? `${String(stats.visiblePlayers)} profils visibles` : 'Chargement temps réel',
+    },
+    {
+      label: 'Clubs homologués',
+      value: stats ? String(stats.approvedClubs) : '—',
+      note: stats ? `${String(stats.approvedCoaches)} coachs validés` : 'Validation FEBBA',
+    },
+    {
+      label: 'Villes actives',
+      value: stats ? String(stats.activeCitiesCount) : '—',
+      note: 'Bassins Burkina Faso',
+    },
+    {
+      label: 'Consentements tuteurs',
+      value: stats ? String(stats.activeConsents) : '—',
+      note: 'Protection mineurs active',
+    },
+  ];
 
   return (
     <div className="mx-auto max-w-7xl space-y-14 px-4 py-8 sm:px-6">
@@ -57,7 +109,7 @@ export function HomePage() {
 
           <p className="motion-safe:animate-fade-up stagger-2 max-w-xl text-base leading-relaxed text-slate-700 dark:text-slate-200 sm:text-lg">
             Annuaire officiel des joueurs, détections nationales, offres de recrutement certifiées
-            et statistiques de la Ligue — conçu pour propulser chaque joueur vers le haut niveau.
+            et statistiques temps réel — conçu pour propulser chaque joueur vers le haut niveau.
           </p>
 
           <div className="motion-safe:animate-fade-up stagger-3 flex flex-wrap items-center gap-3 pt-1">
@@ -88,7 +140,7 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* Scoreboard Telemetry Bar */}
+        {/* Scoreboard Live Telemetry Bar */}
         <div className="motion-safe:animate-fade-up stagger-4 relative z-10 mt-10 grid grid-cols-2 gap-3 border-t border-slate-200/80 pt-8 dark:border-white/15 sm:grid-cols-4">
           {platformHighlights.map((stat) => (
             <div
@@ -124,77 +176,93 @@ export function HomePage() {
           </Link>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-3">
-          {featuredPlayers.map((player, index) => (
-            <Link
-              key={player.id}
-              href={ROUTES.playerDetail(player.id)}
-              className="group block focus-visible:outline-none"
-            >
-              <Card
-                interactive
-                className={`animate-fade-up h-full stagger-${String((index % 3) + 1)}`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-orange to-amber-500 text-lg font-extrabold text-white shadow-sm">
-                      {player.fullName.charAt(0)}
+        {featuredPlayers.length === 0 ? (
+          <Card className="p-6 text-sm text-slate-600 dark:text-slate-300">
+            Aucun profil joueur public visible pour le moment.{' '}
+            <Link href={ROUTES.register} className="font-bold text-brand-orange underline">
+              Inscrivez votre profil
+            </Link>{' '}
+            pour apparaître dès validation.
+          </Card>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-3">
+            {featuredPlayers.map((player, index) => {
+              const displayName = player.displayName ?? player.fullName;
+              const positionLabel = player.position
+                ? POSITION_LABELS[player.position]
+                : 'Poste à préciser';
+              return (
+                <Link
+                  key={player.id}
+                  href={ROUTES.playerDetail(player.id)}
+                  className="group block focus-visible:outline-none"
+                >
+                  <Card
+                    interactive
+                    className={`animate-fade-up h-full stagger-${String((index % 3) + 1)}`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-orange to-amber-500 text-lg font-extrabold text-white shadow-sm">
+                          {displayName.charAt(0)}
+                        </div>
+                        <div>
+                          <h3 className="text-base font-extrabold text-brand-navy transition-colors group-hover:text-brand-orange dark:text-white">
+                            {displayName}
+                          </h3>
+                          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                            {positionLabel}
+                          </p>
+                        </div>
+                      </div>
+                      {player.febbaLicensed ? (
+                        <Badge tone="success">
+                          <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                          FEBBA
+                        </Badge>
+                      ) : null}
                     </div>
-                    <div>
-                      <h3 className="text-base font-extrabold text-brand-navy transition-colors group-hover:text-brand-orange dark:text-white">
-                        {player.fullName}
-                      </h3>
-                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                        {POSITION_LABELS[player.position]}
-                      </p>
+
+                    <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                      <MapPin className="h-3.5 w-3.5 text-brand-orange" aria-hidden="true" />
+                      <span>
+                        {player.clubName ?? 'Agent libre'} · {player.city ?? 'Burkina Faso'} ·{' '}
+                        {formatHeightCm(player.heightCm)}
+                      </span>
+                    </p>
+
+                    <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center dark:bg-[#0D111D]">
+                      <div>
+                        <span className="block text-base font-extrabold text-brand-navy dark:text-white">
+                          {typeof player.pts === 'number' ? player.pts.toFixed(1) : '—'}
+                        </span>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          PTS
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-base font-extrabold text-brand-navy dark:text-white">
+                          {typeof player.reb === 'number' ? player.reb.toFixed(1) : '—'}
+                        </span>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          REB
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-base font-extrabold text-brand-navy dark:text-white">
+                          {typeof player.ast === 'number' ? player.ast.toFixed(1) : '—'}
+                        </span>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          AST
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  {player.febbaLicensed ? (
-                    <Badge tone="success">
-                      <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                      FEBBA
-                    </Badge>
-                  ) : null}
-                </div>
-
-                <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                  <MapPin className="h-3.5 w-3.5 text-brand-orange" aria-hidden="true" />
-                  <span>
-                    {player.clubName ?? 'Agent libre'} · {player.city} ·{' '}
-                    {formatHeightCm(player.heightCm)}
-                  </span>
-                </p>
-
-                <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center dark:bg-[#0D111D]">
-                  <div>
-                    <span className="block text-base font-extrabold text-brand-navy dark:text-white">
-                      {player.pts.toFixed(1)}
-                    </span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      PTS
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-base font-extrabold text-brand-navy dark:text-white">
-                      {player.reb.toFixed(1)}
-                    </span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      REB
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-base font-extrabold text-brand-navy dark:text-white">
-                      {player.ast.toFixed(1)}
-                    </span>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      AST
-                    </span>
-                  </div>
-                </div>
-              </Card>
-            </Link>
-          ))}
-        </div>
+                  </Card>
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Recruitment + Event Split */}
@@ -210,7 +278,7 @@ export function HomePage() {
                   Opportunités de recrutement
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Offres publiées par les clubs homologués FEBBA
+                  Offres publiées en direct par les clubs homologués FEBBA
                 </p>
               </div>
             </div>
@@ -222,29 +290,36 @@ export function HomePage() {
             </Link>
           </div>
 
-          <div className="space-y-3">
-            {featuredOffers.map((offer) => (
-              <Link
-                key={offer.id}
-                href={ROUTES.offers}
-                className="block rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 transition-all duration-ui hover:border-brand-orange/60 hover:bg-white dark:border-slate-700/70 dark:bg-[#0D111D] dark:hover:bg-slate-800/60"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-brand-navy dark:text-white">
-                    {offer.title}
-                  </h3>
-                  <Badge tone="gold">{offer.contractType}</Badge>
-                </div>
-                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-                  {offer.clubName} · {offer.city} · Date limite : {offer.deadline}
-                </p>
-              </Link>
-            ))}
-          </div>
+          {featuredOffers.length === 0 ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Aucune offre publiée actuellement.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {featuredOffers.map((offer) => (
+                <Link
+                  key={offer.id}
+                  href={ROUTES.offers}
+                  className="block rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 transition-all duration-ui hover:border-brand-orange/60 hover:bg-white dark:border-slate-700/70 dark:bg-[#0D111D] dark:hover:bg-slate-800/60"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-brand-navy dark:text-white">
+                      {offer.title}
+                    </h3>
+                    <Badge tone="gold">{POSITION_LABELS[offer.position]}</Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                    {offer.clubName ?? 'Club homologué FEBBA'} · {offer.city ?? 'Burkina Faso'} ·{' '}
+                    {offer.applicantsCount ?? 0} candidature(s)
+                  </p>
+                </Link>
+              ))}
+            </div>
+          )}
         </Card>
 
-        {nextEvent ? (
-          <Card className="flex flex-col justify-between bg-gradient-to-br from-brand-navy to-[#1E2542] text-white lg:col-span-5">
+        <Card className="flex flex-col justify-between bg-gradient-to-br from-brand-navy to-[#1E2542] text-white lg:col-span-5">
+          {nextEvent ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Badge tone="orange">Prochain événement</Badge>
@@ -254,36 +329,54 @@ export function HomePage() {
               <p className="text-sm leading-relaxed text-slate-200">{nextEvent.description}</p>
               <div className="space-y-1.5 pt-2 text-xs text-slate-300">
                 <p>
-                  <strong className="text-white">Date :</strong> {nextEvent.dateLabel}
+                  <strong className="text-white">Date :</strong>{' '}
+                  {new Date(nextEvent.startAt).toLocaleDateString('fr-FR', {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'short',
+                  })}
                 </p>
                 <p>
-                  <strong className="text-white">Lieu :</strong> {nextEvent.venue}, {nextEvent.city}
+                  <strong className="text-white">Lieu :</strong> {nextEvent.location},{' '}
+                  {nextEvent.city}
                 </p>
                 <p>
                   <strong className="text-brand-gold">
-                    {nextEvent.spotsRemaining} places restantes
-                  </strong>{' '}
-                  · {nextEvent.ageGroup}
+                    {nextEvent.maxParticipants !== null
+                      ? `${String(Math.max(0, nextEvent.maxParticipants - (nextEvent.registeredCount ?? 0)))} places restantes`
+                      : 'Places ouvertes'}
+                  </strong>
                 </p>
               </div>
             </div>
-
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link href={ROUTES.events} className="flex-1">
-                <Button variant="primary" className="w-full">
-                  Voir le calendrier
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </Link>
-              <Link href={ROUTES.stats}>
-                <Button variant="outline" className="border-white/25 text-white hover:bg-white/10">
-                  <BarChart3 className="h-4 w-4" aria-hidden="true" />
-                  Stats LNBB
-                </Button>
-              </Link>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <Badge tone="orange">Calendrier fédéral</Badge>
+                <Calendar className="h-5 w-5 text-brand-gold" aria-hidden="true" />
+              </div>
+              <h2 className="text-2xl font-extrabold text-white">Événements à venir</h2>
+              <p className="text-sm leading-relaxed text-slate-200">
+                Consultez les prochaines détections et tournois officiels publiés par les clubs.
+              </p>
             </div>
-          </Card>
-        ) : null}
+          )}
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href={ROUTES.events} className="flex-1">
+              <Button variant="primary" className="w-full">
+                Voir le calendrier
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </Link>
+            <Link href={ROUTES.stats}>
+              <Button variant="outline" className="border-white/25 text-white hover:bg-white/10">
+                <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                Stats temps réel
+              </Button>
+            </Link>
+          </div>
+        </Card>
       </section>
 
       {/* 3 Pillars */}
@@ -338,8 +431,8 @@ export function HomePage() {
               Prêt à présenter votre profil aux clubs du Faso ?
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              Créez votre fiche gratuite, ajoutez vos statistiques et activez Pro Talent ou Club
-              Homologué via CinetPay.
+              Créez votre fiche gratuite, suivez les détections et connectez-vous aux clubs
+              homologués FEBBA.
             </p>
           </div>
 

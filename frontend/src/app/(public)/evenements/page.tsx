@@ -1,17 +1,20 @@
 'use client';
 
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Calendar, MapPin, Ticket, CheckCircle2, ArrowRight, Clock } from 'lucide-react';
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { type EventType } from '@/api/contract';
+import { mapToAppError } from '@/api/http/errorMapper';
+import { useAuthSession } from '@/app/providers';
 import { ROUTES } from '@/app/routes';
-import { type Event, type EventType } from '@/api/contract';
-import { fr } from '@/shared/i18n/fr';
 import { eventsApi } from '@/features/events/api/eventsApi';
 import { cn } from '@/shared/lib/cn';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { ErrorState } from '@/shared/ui/ErrorState';
 
 const EVENT_TYPE_LABELS: Record<EventType, string> = {
   MATCH: 'Match',
@@ -39,37 +42,55 @@ const categories: Array<'Tous' | EventType> = [
 ];
 
 export default function EventsPage() {
-  const [events, setEvents] = useState<Event[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { user } = useAuthSession();
+  const queryClient = useQueryClient();
   const [selectedCategory, setSelectedCategory] = useState<'Tous' | EventType>('Tous');
-  const [registeredIds, setRegisteredIds] = useState<string[]>([]);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const data = await eventsApi.list();
-        setEvents(data);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Erreur lors du chargement');
-      } finally {
-        setLoading(false);
-      }
-    };
-    void load();
-  }, []);
+  const {
+    data: events = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ['public-events'],
+    queryFn: () => eventsApi.list(),
+    refetchInterval: 30_000,
+  });
+
+  const { data: registeredIds = [] } = useQuery({
+    queryKey: ['my-event-registrations', user?.id],
+    queryFn: () => eventsApi.myRegistrations(),
+    enabled: Boolean(user),
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: async ({
+      eventId,
+      currentlyRegistered,
+    }: {
+      eventId: string;
+      currentlyRegistered: boolean;
+    }) => (currentlyRegistered ? eventsApi.unregister(eventId) : eventsApi.register(eventId)),
+    onSuccess: async () => {
+      setActionError(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['public-events'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-event-registrations'] }),
+        queryClient.invalidateQueries({ queryKey: ['platform-stats-overview'] }),
+      ]);
+    },
+    onError: (err) => {
+      setActionError(mapToAppError(err).message);
+    },
+  });
 
   const visibleEvents = events.filter((evt) =>
     selectedCategory === 'Tous' ? true : evt.eventType === selectedCategory,
   );
 
-  const toggleRegistration = (id: string) => {
-    setRegisteredIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  };
-
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="mx-auto max-w-7xl py-8 px-4">
         <div className="flex items-center justify-center py-12">
@@ -82,21 +103,16 @@ export default function EventsPage() {
     );
   }
 
-  if (error) {
+  if (isError) {
     return (
-      <EmptyState
-        title={fr.states.errorTitle}
-        description={error}
-        action={
-          <Button
-            onClick={() => {
-              window.location.reload();
-            }}
-          >
-            Réessayer
-          </Button>
-        }
-      />
+      <div className="mx-auto max-w-5xl px-4 py-8">
+        <ErrorState
+          message={mapToAppError(error).message}
+          onRetry={() => {
+            void refetch();
+          }}
+        />
+      </div>
     );
   }
 
@@ -121,6 +137,12 @@ export default function EventsPage() {
           </Button>
         </Link>
       </div>
+
+      {actionError ? (
+        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">
+          {actionError}
+        </p>
+      ) : null}
 
       {/* Category Pills */}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer par catégorie">
@@ -156,6 +178,12 @@ export default function EventsPage() {
           {visibleEvents.map((evt) => {
             const isRegistered = registeredIds.includes(evt.id);
             const startsAt = new Date(evt.startAt);
+            const registeredCount = evt.registeredCount ?? 0;
+            const spotsLabel =
+              evt.maxParticipants !== null
+                ? `${String(Math.max(0, evt.maxParticipants - registeredCount))} / ${String(evt.maxParticipants)} places`
+                : `${String(registeredCount)} inscrit(s)`;
+
             return (
               <Card key={evt.id} interactive className="flex flex-col justify-between space-y-5">
                 <div className="space-y-3">
@@ -164,9 +192,7 @@ export default function EventsPage() {
                       <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                       {EVENT_TYPE_LABELS[evt.eventType]}
                     </Badge>
-                    <span className="text-xs font-bold text-brand-orange">
-                      {evt.maxParticipants !== null ? evt.maxParticipants : '∞'} places
-                    </span>
+                    <span className="text-xs font-bold text-brand-orange">{spotsLabel}</span>
                   </div>
 
                   <h2 className="text-xl font-extrabold text-brand-navy dark:text-white">
@@ -202,25 +228,37 @@ export default function EventsPage() {
                 </div>
 
                 <div className="space-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-                  <Button
-                    variant={isRegistered ? 'secondary' : 'primary'}
-                    className="w-full"
-                    onClick={() => {
-                      toggleRegistration(evt.id);
-                    }}
-                  >
-                    {isRegistered ? (
-                      <>
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                        Inscription confirmée (annuler)
-                      </>
-                    ) : (
-                      <>
-                        <Ticket className="h-4 w-4" aria-hidden="true" />
-                        Réserver ma place
-                      </>
-                    )}
-                  </Button>
+                  {user ? (
+                    <Button
+                      variant={isRegistered ? 'secondary' : 'primary'}
+                      className="w-full"
+                      loading={toggleMutation.isPending}
+                      onClick={() => {
+                        toggleMutation.mutate({
+                          eventId: evt.id,
+                          currentlyRegistered: isRegistered,
+                        });
+                      }}
+                    >
+                      {isRegistered ? (
+                        <>
+                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                          Inscription confirmée (annuler)
+                        </>
+                      ) : (
+                        <>
+                          <Ticket className="h-4 w-4" aria-hidden="true" />
+                          Réserver ma place
+                        </>
+                      )}
+                    </Button>
+                  ) : (
+                    <Link href={ROUTES.login} className="block">
+                      <Button variant="outline" className="w-full">
+                        Se connecter pour réserver
+                      </Button>
+                    </Link>
+                  )}
                 </div>
               </Card>
             );

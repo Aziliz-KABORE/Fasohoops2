@@ -1,9 +1,5 @@
 package bf.fasohoops.api.club;
 
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -15,8 +11,23 @@ public record ClubOffer(
         String level,
         String description,
         LocalDate createdAt,
-        LocalDate updatedAt
+        LocalDate updatedAt,
+        String clubName,
+        String city,
+        long applicantsCount
 ) {
+    public ClubOffer(
+            UUID id,
+            UUID clubAccountId,
+            String title,
+            String position,
+            String level,
+            String description,
+            LocalDate createdAt,
+            LocalDate updatedAt) {
+        this(id, clubAccountId, title, position, level, description, createdAt, updatedAt, null, null, 0L);
+    }
+
     public ClubOffer {
         if (clubAccountId == null) throw new IllegalArgumentException("clubAccountId must not be null");
         if (title == null || title.trim().isEmpty()) throw new IllegalArgumentException("title must not be empty");

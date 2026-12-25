@@ -1,7 +1,8 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AccountValidationStatus, AuthUser, UserRole } from '@/api/contract';
+import { server } from '@/api/mocks/server';
 import * as providers from '@/app/providers';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import AgentDashboardRoute from './(app)/agent/tableau-de-bord/page';
@@ -30,8 +31,17 @@ function mockSession(role: UserRole, validationStatus: AccountValidationStatus) 
   });
 }
 
+beforeAll(() => {
+  server.listen();
+});
+
 afterEach(() => {
+  server.resetHandlers();
   vi.restoreAllMocks();
+});
+
+afterAll(() => {
+  server.close();
 });
 
 describe('Role and status dashboards', () => {
@@ -119,26 +129,26 @@ describe('Role and status dashboards', () => {
     expect(screen.getByRole('button', { name: /Soumissions bloquées/i })).toBeDisabled();
   });
 
-  it('ADMIN PENDING désactive les boutons d’homologation', () => {
+  it('ADMIN PENDING désactive les boutons d’homologation', async () => {
     mockSession('ADMIN', 'PENDING');
     renderWithProviders(<AdminValidationsRoute />);
 
     expect(
       screen.getByRole('heading', { name: /Homologations & Validations FEBBA/i }),
     ).toBeInTheDocument();
-    const approveButtons = screen.getAllByRole('button', { name: /Homologuer/i });
+    const approveButtons = await screen.findAllByRole('button', { name: /Homologuer/i });
     for (const btn of approveButtons) {
       expect(btn).toBeDisabled();
     }
   });
 
-  it('GUARDIAN n’est pas soumis à la validation FEBBA et gère les consentements mineurs directement', () => {
+  it('GUARDIAN n’est pas soumis à la validation FEBBA et gère les consentements mineurs directement', async () => {
     mockSession('GUARDIAN', 'PENDING');
     renderWithProviders(<GuardianConsentsRoute />);
 
     expect(screen.queryByText(/en attente de validation FEBBA/i)).not.toBeInTheDocument();
-    expect(screen.getByText('Moussa Diallo')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Révoquer/i })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /Approuver/i })).toBeEnabled();
+    expect(await screen.findByText(/Joueur #plr-2/i)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Révoquer/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Validation par lien d'invitation/i })).toBeEnabled();
   });
 });

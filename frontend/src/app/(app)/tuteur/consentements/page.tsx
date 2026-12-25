@@ -1,31 +1,36 @@
 'use client';
 
-import { CheckCircle2, ExternalLink, Lock, ShieldCheck, XCircle } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ExternalLink, Lock, ShieldCheck, XCircle } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { mapToAppError } from '@/api/http/errorMapper';
 import { RequireRole } from '@/app/guards/RequireRole';
 import { ROUTES } from '@/app/routes';
-import { MOCK_GUARDIAN_CONSENTS, type GuardianConsentItem } from '@/shared/data/showcaseData';
+import {
+  listGuardianConsentsApi,
+  revokeGuardianConsentApi,
+} from '@/features/guardian/api/consentApi';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 
 function GuardianConsentsContent() {
-  const [items, setItems] = useState<GuardianConsentItem[]>(MOCK_GUARDIAN_CONSENTS);
+  const queryClient = useQueryClient();
 
-  const updateStatus = (id: string, nextStatus: GuardianConsentItem['status']) => {
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              status: nextStatus,
-              grantedAt: nextStatus === 'ACTIVE' ? 'Validé aujourd’hui' : 'Révoqué par le tuteur',
-            }
-          : item,
-      ),
-    );
-  };
+  const { data: items = [], isLoading } = useQuery({
+    queryKey: ['guardian-consents-list'],
+    queryFn: () => listGuardianConsentsApi(),
+  });
+
+  const revokeMutation = useMutation({
+    mutationFn: (playerAccountId: string) => revokeGuardianConsentApi(playerAccountId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['guardian-consents-list'] }),
+        queryClient.invalidateQueries({ queryKey: ['platform-stats-overview'] }),
+      ]);
+    },
+  });
 
   return (
     <div className="space-y-6">
@@ -36,8 +41,8 @@ function GuardianConsentsContent() {
             Consentements des joueurs sous tutelle
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Autorisez, contrôlez ou révoquez à tout moment la visibilité sportive des jeunes joueurs
-            U16/U18.
+            Consultez ou révoquez à tout moment la visibilité sportive des jeunes joueurs sous votre
+            tutelle.
           </p>
         </div>
 
@@ -60,81 +65,79 @@ function GuardianConsentsContent() {
         </div>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {items.map((item) => (
-          <Card key={item.id} className="flex flex-col justify-between space-y-4">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
-                    {item.playerName}
-                  </h2>
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {item.ageBand} · {item.clubName}
-                  </p>
+      {revokeMutation.isError ? (
+        <p role="alert" className="text-xs font-semibold text-red-600">
+          {mapToAppError(revokeMutation.error).message}
+        </p>
+      ) : null}
+
+      {isLoading ? (
+        <p className="text-sm text-slate-500">Chargement des consentements...</p>
+      ) : items.length === 0 ? (
+        <Card className="p-6 text-sm text-slate-600 dark:text-slate-300">
+          Aucun consentement enregistré pour le moment. Utilisez le lien d&apos;invitation transmis
+          par le joueur mineur.
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {items.map((item) => {
+            const isGranted = item.status === 'GRANTED' && !item.revokedAt;
+            return (
+              <Card key={item.id} className="flex flex-col justify-between space-y-4">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
+                        Joueur #{item.playerAccountId.slice(0, 8)}
+                      </h2>
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        Version {item.consentVersion}
+                      </p>
+                    </div>
+                    <Badge tone={isGranted ? 'success' : 'danger'}>
+                      {isGranted ? 'Actif' : 'Révoqué'}
+                    </Badge>
+                  </div>
+
+                  <div className="space-y-1 rounded-xl bg-slate-50 p-3 text-xs dark:bg-[#0D111D]">
+                    <p className="font-semibold text-brand-navy dark:text-white">
+                      Accordé le : {new Date(item.grantedAt).toLocaleDateString('fr-FR')}
+                    </p>
+                    {item.revokedAt ? (
+                      <p className="text-slate-500">
+                        Révoqué le : {new Date(item.revokedAt).toLocaleDateString('fr-FR')}
+                      </p>
+                    ) : null}
+                  </div>
                 </div>
-                <Badge
-                  tone={
-                    item.status === 'ACTIVE'
-                      ? 'success'
-                      : item.status === 'PENDING'
-                        ? 'gold'
-                        : 'danger'
-                  }
-                >
-                  {item.status === 'ACTIVE'
-                    ? 'Actif'
-                    : item.status === 'PENDING'
-                      ? 'En attente'
-                      : 'Révoqué'}
-                </Badge>
-              </div>
 
-              <div className="space-y-1 rounded-xl bg-slate-50 p-3 text-xs dark:bg-[#0D111D]">
-                <p className="font-semibold text-brand-navy dark:text-white">
-                  Règle de visibilité : {item.visibilityRule}
-                </p>
-                <p className="text-slate-500">Statut : {item.grantedAt}</p>
-              </div>
-            </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <Link href={ROUTES.playerDetail(item.playerAccountId)}>
+                    <Button variant="ghost" size="sm">
+                      Voir la fiche
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </Link>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-              <Link href={ROUTES.playerDetail('plr-2')}>
-                <Button variant="ghost" size="sm">
-                  Voir la fiche
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-              </Link>
-
-              <div className="flex gap-2">
-                {item.status !== 'ACTIVE' ? (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      updateStatus(item.id, 'ACTIVE');
-                    }}
-                  >
-                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                    Approuver
-                  </Button>
-                ) : (
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => {
-                      updateStatus(item.id, 'REVOKED');
-                    }}
-                  >
-                    <XCircle className="h-4 w-4" aria-hidden="true" />
-                    Révoquer
-                  </Button>
-                )}
-              </div>
-            </div>
-          </Card>
-        ))}
-      </div>
+                  {isGranted ? (
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      disabled={revokeMutation.isPending}
+                      onClick={() => {
+                        revokeMutation.mutate(item.playerAccountId);
+                      }}
+                    >
+                      <XCircle className="h-4 w-4" aria-hidden="true" />
+                      Révoquer
+                    </Button>
+                  ) : null}
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
 
       <Card className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
