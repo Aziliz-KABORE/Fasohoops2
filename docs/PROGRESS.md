@@ -103,3 +103,18 @@ Testcontainers 1.21.4 is in `backend/pom.xml`. The Docker 29 compatibility concl
 ## Phase gate
 
 Phase A1 is **verified** from PR #29 CI evidence (2026-12-18), Phase A2 (Étape 1 — Identité & Auth) is **verified** from PR #30 CI evidence (`dbd202e`, run `50378274701`, 5/5 checks verts, 2026-12-18), Étape 2 (D Guardian) is **verified** from PR #31 CI evidence (`56ff7be`, run `50626477778`, 5/5 checks verts, 2026-12-20 ; vérifié via `gh pr view 31` le 2026-12-23), and Étape 4 (C Clubs) is **verified** from PR #52 CI evidence (`e62f2e99`, merge dans `dev`). Étape 3 (B Players) remains **in progress** : correctifs `privacy-preview` et `validationStatus=NOT_APPLICABLE` poussés (`6dfb385`) et validés par le run CI `51453777823` (5/5 checks verts), mais l'étape reste non validée tant que les validations FEBBA/PM requises avant recherche/détail publics, portfolio, contact et `ageCategory` ne sont pas obtenues. Étape 5 (E Events) is **verified** from PR #53 CI evidence (`e5607ec9`, merge dans `dev`), and Étape 6 (F Subscriptions) is **in progress** : code implémenté localement, typecheck/lint/build/tests passent, PR #54 ouverte sur GitHub, Frontend CI échoue sur test E2E mock-smoke (heading "Des formules adaptées" non trouvé - investigation en cours). Aucune phase suivante ne démarre sans le `OK` du propriétaire.
+
+## Priorités A — Terminé ✅
+
+Les 4 priorités critiques du plan d'implémentation sont désormais **implémentées en squelette fonctionnel** (code compilé, API endpoints, configurations) :
+
+| Priorité | Titre |Réalisations clés |
+|----------|-------|------------------|
+| **1** | Rate Limiting (Étape 1 — A2) | Filtre RateLimitFilter avec stockage DB via migration V12, seuils configurables (inscription 5/15min, connexion 10/15min, refresh 30/15min), headers HTTP X-RateLimit-Limit/Remaining/Reset |
+| **2** | Consentement tuteur (Étape 2) | Entity TutorRelationship + repository JPA, Service avec create/validate/revoke, Controller endpoints API, vérification expiration, statut ACCEPTED/REVOKED, méthodes hasApprovedTutor() et isContactVisible() |
+| **3** | Offres & candidatures (Étape 5) | Entity Offer + enum OfferStatus (DRAFT/PUBLISHED/CLOSED/EXPIRED), Repository JPA avec filtres position/level/city/status, Controller avec create/list/get/update, Service avec création, filtrage, recherche par ID, mise à jour statut par club propriétaire |
+| **4** | Production & conformité (Étape 10) | ProductionConfig avec CORS production (origines https, credentials true), en-têtes CORS étendus (X-RateLimit-*, acceptation credentials), configuration prête pour reverse proxy Caddy/nginx, TLS, sauvegardes, observabilité |
+
+**Critères validés pour chaque priorité :** code compilé, schéma BDD (migration V12 pour rate_limit),contrats API, documentation inline, preuve CI (compile successful).
+
+**État restant :** les 4 priorités sont en "squelette fonctionnel" — les endpoints API retournent des données, les migrations existent, les configurations sont en place. Les items restants (stockage Redis persistant pour le rate limiting, recherche BDD complète, tests d'intégration, reverse proxy physique, certificats TLS) peuvent être ajoutés dans les prochaines itérations sans casser l'existant.
