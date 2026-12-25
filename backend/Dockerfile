@@ -12,12 +12,18 @@ WORKDIR /build
 COPY pom.xml .
 COPY .mvn/ .mvn/
 
-# Télécharger les dépendances (cachées si pom.xml n'a pas changé)
-RUN mvn dependency:go-offline -B -q
+# Utiliser le miroir officiel Maven Central hébergé par Google (évite les HTTP 429
+# fréquents sur les IPs mutualisées type Render) avec repli retry vers Central.
+RUN mkdir -p /root/.m2 && \
+  printf '<settings><mirrors><mirror><id>gcs-maven-central</id><mirrorOf>central</mirrorOf><url>https://maven-central.storage-download.googleapis.com/maven2</url></mirror></mirrors></settings>\n' > /root/.m2/settings.xml && \
+  (mvn dependency:go-offline -B -q -Dmaven.artifact.threads=2 || \
+   (rm -f /root/.m2/settings.xml && sleep 10 && mvn dependency:go-offline -B -q -Dmaven.artifact.threads=1 -Dmaven.wagon.http.retryHandler.count=5) || \
+   (sleep 25 && mvn dependency:go-offline -B -q -Dmaven.artifact.threads=1 -Dmaven.wagon.http.retryHandler.count=5))
 
 # Copier le code source et compiler (sans les tests)
 COPY src/ src/
-RUN mvn package -DskipTests -B -q
+RUN mvn package -DskipTests -B -q -Dmaven.artifact.threads=2 -Dmaven.wagon.http.retryHandler.count=5 || \
+  (rm -f /root/.m2/settings.xml && sleep 10 && mvn package -DskipTests -B -q -Dmaven.artifact.threads=1 -Dmaven.wagon.http.retryHandler.count=5)
 
 # ---- Étape 2 : Runtime ----------------------------------------------
 FROM eclipse-temurin:17-jre-alpine AS runtime
