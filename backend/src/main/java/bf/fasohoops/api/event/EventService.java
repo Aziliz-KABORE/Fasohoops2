@@ -14,6 +14,7 @@ public class EventService {
 
     private static final String EVENT_NOT_FOUND = "EVENT_NOT_FOUND";
     private static final String CLUB_NOT_APPROVED = "CLUB_NOT_APPROVED";
+    private static final String EVENT_FORBIDDEN = "EVENT_FORBIDDEN";
 
     private final JdbcTemplate jdbc;
 
@@ -21,30 +22,51 @@ public class EventService {
         this.jdbc = jdbc;
     }
 
+    private Event mapEvent(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new Event(
+                UUID.fromString(rs.getString("id")),
+                UUID.fromString(rs.getString("club_account_id")),
+                rs.getString("title"),
+                rs.getString("description"),
+                rs.getString("event_type"),
+                rs.getObject("start_at", LocalDateTime.class),
+                rs.getObject("end_at", LocalDateTime.class),
+                rs.getString("location"),
+                rs.getString("city"),
+                rs.getBoolean("is_public"),
+                rs.getObject("max_participants", Integer.class),
+                rs.getObject("created_at", LocalDateTime.class),
+                rs.getObject("updated_at", LocalDateTime.class)
+        );
+    }
+
     @Transactional
     public Event createEvent(UUID clubAccountId, String title, String description, String eventType,
                              LocalDateTime startAt, LocalDateTime endAt, String location, String city,
                              Boolean isPublic, Integer maxParticipants) {
-        int clubCount = jdbc.queryForObject(
+        Integer clubCount = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM accounts WHERE id = ? AND role = 'CLUB' AND validation_status = 'APPROVED'",
                 Integer.class, clubAccountId);
-        if (clubCount == 0) {
-            throw new AuthService.AuthFailure(403, CLUB_NOT_APPROVED, "Le club doit être homologué FEBBA (statut APPROVED) pour publier des événements.");
+        if (clubCount == null || clubCount == 0) {
+            throw new AuthService.AuthFailure(403, CLUB_NOT_APPROVED,
+                    "Le club doit être homologué FEBBA (statut APPROVED) pour publier des événements.");
         }
 
-        if (startAt.isAfter(endAt)) {
-            throw new AuthService.AuthFailure(400, "INVALID_DATES", "La date de début doit être antérieure à la date de fin.");
+        if (startAt != null && endAt != null && startAt.isAfter(endAt)) {
+            throw new AuthService.AuthFailure(400, "INVALID_DATES",
+                    "La date de début doit être antérieure à la date de fin.");
         }
 
+        boolean publicFlag = isPublic == null || isPublic;
         UUID eventId = UUID.randomUUID();
         jdbc.update(
                 "INSERT INTO events(id, club_account_id, title, description, event_type, start_at, end_at, location, city, is_public, max_participants, created_at, updated_at) " +
                         "VALUES (?,?,?,?,?,?,?,?,?,?,?,NOW(),NOW())",
-                eventId, clubAccountId, title, description, eventType, startAt, endAt, location, city, isPublic, maxParticipants);
+                eventId, clubAccountId, title, description, eventType, startAt, endAt, location, city, publicFlag, maxParticipants);
 
         return new Event(
                 eventId, clubAccountId, title, description, eventType,
-                startAt, endAt, location, city, isPublic, maxParticipants,
+                startAt, endAt, location, city, publicFlag, maxParticipants,
                 LocalDateTime.now(), LocalDateTime.now()
         );
     }
@@ -53,94 +75,55 @@ public class EventService {
         return jdbc.query(
                 "SELECT id, club_account_id, title, description, event_type, start_at, end_at, location, city, is_public, max_participants, created_at, updated_at " +
                         "FROM events WHERE club_account_id = ? ORDER BY start_at DESC",
-                new Object[]{clubAccountId},
-                (rs, rowNum) -> new Event(
-                        UUID.fromString(rs.getString("id")),
-                        UUID.fromString(rs.getString("club_account_id")),
-                        rs.getString("title"),
-                        rs.getString("description"),
-                        rs.getString("event_type"),
-                        rs.getObject("start_at", LocalDateTime.class),
-                        rs.getObject("end_at", LocalDateTime.class),
-                        rs.getString("location"),
-                        rs.getString("city"),
-                        rs.getBoolean("is_public"),
-                        rs.getObject("max_participants", Integer.class),
-                        rs.getObject("created_at", LocalDateTime.class),
-                        rs.getObject("updated_at", LocalDateTime.class)
-                )
+                (rs, rowNum) -> mapEvent(rs),
+                clubAccountId
         );
     }
 
     public List<Event> searchEvents(String eventType, String city, Boolean isPublic) {
-        String sql = "SELECT id, club_account_id, title, description, event_type, start_at, end_at, location, city, is_public, max_participants, created_at, updated_at " +
-                "FROM events WHERE 1=1 ";
+        StringBuilder sql = new StringBuilder(
+                "SELECT id, club_account_id, title, description, event_type, start_at, end_at, location, city, is_public, max_participants, created_at, updated_at " +
+                        "FROM events WHERE 1=1 ");
         java.util.List<Object> paramList = new java.util.ArrayList<>();
         if (eventType != null && !eventType.isBlank()) {
-            sql += "AND event_type = ? ";
+            sql.append("AND event_type = ? ");
             paramList.add(eventType);
         }
         if (city != null && !city.isBlank()) {
-            sql += "AND city = ? ";
+            sql.append("AND city = ? ");
             paramList.add(city);
         }
         if (isPublic != null) {
-            sql += "AND is_public = ? ";
+            sql.append("AND is_public = ? ");
             paramList.add(isPublic);
         }
-        sql += "AND start_at > NOW() ORDER BY start_at ASC";
-        return jdbc.query(sql,
-                paramList.toArray(),
-                (rs, rowNum) -> new Event(
-                        UUID.fromString(rs.getString("id")),
-                        UUID.fromString(rs.getString("club_account_id")),
-                        rs.getString("title"),
-                        rs.getString("description"),
-                        rs.getString("event_type"),
-                        rs.getObject("start_at", LocalDateTime.class),
-                        rs.getObject("end_at", LocalDateTime.class),
-                        rs.getString("location"),
-                        rs.getString("city"),
-                        rs.getBoolean("is_public"),
-                        rs.getObject("max_participants", Integer.class),
-                        rs.getObject("created_at", LocalDateTime.class),
-                        rs.getObject("updated_at", LocalDateTime.class)
-                )
+        sql.append("AND start_at > NOW() ORDER BY start_at ASC");
+        return jdbc.query(sql.toString(),
+                (rs, rowNum) -> mapEvent(rs),
+                paramList.toArray()
         );
     }
 
     public Event getEventById(UUID eventId) {
-        Event event = jdbc.queryForObject(
-                "SELECT id, club_account_id, title, description, event_type, start_at, end_at, location, city, is_public, max_participants, created_at, updated_at " +
-                        "FROM events WHERE id = ?",
-                new Object[]{eventId},
-                (rs, rowNum) -> new Event(
-                        UUID.fromString(rs.getString("id")),
-                        UUID.fromString(rs.getString("club_account_id")),
-                        rs.getString("title"),
-                        rs.getString("description"),
-                        rs.getString("event_type"),
-                        rs.getObject("start_at", LocalDateTime.class),
-                        rs.getObject("end_at", LocalDateTime.class),
-                        rs.getString("location"),
-                        rs.getString("city"),
-                        rs.getBoolean("is_public"),
-                        rs.getObject("max_participants", Integer.class),
-                        rs.getObject("created_at", LocalDateTime.class),
-                        rs.getObject("updated_at", LocalDateTime.class)
+        return jdbc.query(
+                        "SELECT id, club_account_id, title, description, event_type, start_at, end_at, location, city, is_public, max_participants, created_at, updated_at " +
+                                "FROM events WHERE id = ?",
+                        (rs, rowNum) -> mapEvent(rs),
+                        eventId
                 )
-        );
-        if (event == null) {
-            throw new AuthService.AuthFailure(404, EVENT_NOT_FOUND, "Événement introuvable.");
-        }
-        return event;
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new AuthService.AuthFailure(404, EVENT_NOT_FOUND, "Événement introuvable."));
     }
 
     @Transactional
-    public Event updateEvent(UUID eventId, String title, String description, String eventType,
+    public Event updateEvent(UUID eventId, UUID actorAccountId, String title, String description, String eventType,
                              LocalDateTime startAt, LocalDateTime endAt, String location, String city,
                              Boolean isPublic, Integer maxParticipants) {
         Event existing = getEventById(eventId);
+        if (!existing.clubAccountId().equals(actorAccountId)) {
+            throw new AuthService.AuthFailure(403, EVENT_FORBIDDEN, "Vous ne pouvez modifier que les événements de votre club.");
+        }
 
         boolean hasChanges = false;
         if (title != null && !title.isBlank()) {
@@ -187,7 +170,11 @@ public class EventService {
     }
 
     @Transactional
-    public void deleteEvent(UUID eventId) {
+    public void deleteEvent(UUID eventId, UUID actorAccountId) {
+        Event existing = getEventById(eventId);
+        if (!existing.clubAccountId().equals(actorAccountId)) {
+            throw new AuthService.AuthFailure(403, EVENT_FORBIDDEN, "Vous ne pouvez supprimer que les événements de votre club.");
+        }
         jdbc.update("DELETE FROM events WHERE id = ?", eventId);
     }
 }

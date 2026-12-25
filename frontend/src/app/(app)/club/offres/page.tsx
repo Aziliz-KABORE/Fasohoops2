@@ -3,7 +3,11 @@
 import { ArrowRight, CheckCircle2, ExternalLink, MessageSquare, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { RequireRole } from '@/app/guards/RequireRole';
+import { useAuthSession } from '@/app/providers';
 import { ROUTES } from '@/app/routes';
+import { AccountStatusBanner } from '@/shared/components/AccountStatusGate';
+import { getStatusCapabilities } from '@/shared/lib/accountStatus';
 import { LEVEL_LABELS, POSITION_LABELS, RECRUITMENT_OFFERS } from '@/shared/data/showcaseData';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
@@ -37,10 +41,13 @@ const initialCandidates: CandidateItem[] = [
   },
 ];
 
-export default function ClubOffersRoute() {
+function ClubOffersContent() {
+  const { user } = useAuthSession();
+  const capabilities = getStatusCapabilities(user);
   const [candidates, setCandidates] = useState<CandidateItem[]>(initialCandidates);
 
   const advanceCandidate = (id: string) => {
+    if (!capabilities.canMutate) return;
     setCandidates((prev) =>
       prev.map((c) =>
         c.id === id
@@ -68,11 +75,13 @@ export default function ClubOffersRoute() {
 
         <Link href={ROUTES.clubDashboard}>
           <Button variant="primary" size="sm">
-            Publier une nouvelle offre
+            Tableau de bord club
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </Link>
       </div>
+
+      <AccountStatusBanner user={user} />
 
       <div className="grid gap-4 md:grid-cols-2">
         {RECRUITMENT_OFFERS.slice(0, 2).map((offer) => (
@@ -140,7 +149,7 @@ export default function ClubOffersRoute() {
                   </Button>
                 </Link>
                 <Link href={ROUTES.messages}>
-                  <Button variant="ghost" size="sm">
+                  <Button variant="ghost" size="sm" disabled={!capabilities.canMutate}>
                     <MessageSquare className="h-4 w-4" aria-hidden="true" />
                     Message
                   </Button>
@@ -149,6 +158,7 @@ export default function ClubOffersRoute() {
                   <Button
                     variant="primary"
                     size="sm"
+                    disabled={!capabilities.canMutate}
                     onClick={() => {
                       advanceCandidate(cand.id);
                     }}
@@ -163,5 +173,13 @@ export default function ClubOffersRoute() {
         </div>
       </Card>
     </div>
+  );
+}
+
+export default function ClubOffersRoute() {
+  return (
+    <RequireRole allowedRoles={['CLUB']}>
+      <ClubOffersContent />
+    </RequireRole>
   );
 }

@@ -28,6 +28,43 @@ export const mockUsers: AuthUser[] = [
     emailVerified: true,
     mfaEnabled: true,
   },
+  {
+    id: 'usr-coach-1',
+    email: 'coach.sawadogo@fasohoops.bf',
+    fullName: 'Coach Issaka Sawadogo',
+    role: 'COACH',
+    validationStatus: 'APPROVED',
+    emailVerified: true,
+    mfaEnabled: false,
+  },
+  {
+    id: 'usr-agent-1',
+    email: 'agent.bere@fasohoops.bf',
+    fullName: 'Salifou Béré',
+    role: 'AGENT',
+    validationStatus: 'APPROVED',
+    emailVerified: true,
+    mfaEnabled: false,
+  },
+  {
+    id: 'usr-guardian-1',
+    email: 'tuteur.diallo@fasohoops.bf',
+    fullName: 'Mariam Diallo (Tuteur)',
+    role: 'GUARDIAN',
+    validationStatus: 'APPROVED',
+    emailVerified: true,
+    mfaEnabled: false,
+  },
+  {
+    id: 'usr-club-rejected',
+    email: 'refuse@club-test.bf',
+    fullName: 'Club Test Refusé',
+    role: 'CLUB',
+    validationStatus: 'REJECTED',
+    rejectionReason: 'Attestation d’affiliation régionale 2026-2027 manquante.',
+    emailVerified: true,
+    mfaEnabled: false,
+  },
 ];
 
 export const mockPlayers: PlayerDetail[] = [

@@ -31,7 +31,6 @@ const navLinks = [
   { to: ROUTES.offers, label: 'Recrutement' },
   { to: ROUTES.events, label: 'Événements' },
   { to: ROUTES.stats, label: 'Statistiques' },
-  { to: ROUTES.subscriptions, label: 'Abonnements' },
 ];
 
 type LegalTopic = 'mentions' | 'confidentialite' | 'mineurs' | null;
@@ -296,7 +295,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                   href={ROUTES.subscriptions}
                   className="transition-colors hover:text-brand-orange"
                 >
-                  Abonnements &amp; Tarifs
+                  Tarifs
                 </Link>
               </li>
             </ul>

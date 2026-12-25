@@ -20,22 +20,26 @@ public class NotificationService {
         this.jdbc = jdbc;
     }
 
+    private Notification mapNotification(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new Notification(
+                UUID.fromString(rs.getString("id")),
+                UUID.fromString(rs.getString("account_id")),
+                rs.getString("title"),
+                rs.getString("message"),
+                rs.getString("type"),
+                rs.getBoolean("is_read"),
+                rs.getString("link"),
+                rs.getObject("created_at", LocalDateTime.class),
+                rs.getObject("read_at", LocalDateTime.class)
+        );
+    }
+
     public List<Notification> getNotificationsByAccount(UUID accountId) {
         return jdbc.query(
                 "SELECT id, account_id, title, message, type, is_read, link, created_at, read_at " +
                         "FROM notifications WHERE account_id = ? ORDER BY created_at DESC",
-                new Object[]{accountId},
-                (rs, rowNum) -> new Notification(
-                        UUID.fromString(rs.getString("id")),
-                        UUID.fromString(rs.getString("account_id")),
-                        rs.getString("title"),
-                        rs.getString("message"),
-                        rs.getString("type"),
-                        rs.getBoolean("is_read"),
-                        rs.getString("link"),
-                        rs.getObject("created_at", LocalDateTime.class),
-                        rs.getObject("read_at", LocalDateTime.class)
-                )
+                (rs, rowNum) -> mapNotification(rs),
+                accountId
         );
     }
 
@@ -47,26 +51,15 @@ public class NotificationService {
     }
 
     public Notification getNotificationById(UUID notificationId, UUID accountId) {
-        Notification notification = jdbc.queryForObject(
-                "SELECT id, account_id, title, message, type, is_read, link, created_at, read_at " +
-                        "FROM notifications WHERE id = ? AND account_id = ?",
-                new Object[]{notificationId, accountId},
-                (rs, rowNum) -> new Notification(
-                        UUID.fromString(rs.getString("id")),
-                        UUID.fromString(rs.getString("account_id")),
-                        rs.getString("title"),
-                        rs.getString("message"),
-                        rs.getString("type"),
-                        rs.getBoolean("is_read"),
-                        rs.getString("link"),
-                        rs.getObject("created_at", LocalDateTime.class),
-                        rs.getObject("read_at", LocalDateTime.class)
+        return jdbc.query(
+                        "SELECT id, account_id, title, message, type, is_read, link, created_at, read_at " +
+                                "FROM notifications WHERE id = ? AND account_id = ?",
+                        (rs, rowNum) -> mapNotification(rs),
+                        notificationId, accountId
                 )
-        );
-        if (notification == null) {
-            throw new AuthService.AuthFailure(404, NOTIFICATION_NOT_FOUND, "Notification introuvable.");
-        }
-        return notification;
+                .stream()
+                .findFirst()
+                .orElseThrow(() -> new AuthService.AuthFailure(404, NOTIFICATION_NOT_FOUND, "Notification introuvable."));
     }
 
     @Transactional

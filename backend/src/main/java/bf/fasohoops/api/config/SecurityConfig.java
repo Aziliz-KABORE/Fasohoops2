@@ -74,6 +74,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()  // pré-vols CORS
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/events", "/api/v1/events/*", "/api/v1/clubs/offers").permitAll()
                         // Refresh is cookie-authenticated and remains protected by CSRF.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
                         // Registration and login are public. Identity, logout and all other

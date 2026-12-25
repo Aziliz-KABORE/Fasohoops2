@@ -3,13 +3,14 @@
 import { CheckCircle2, ExternalLink, Lock, ShieldCheck, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { RequireRole } from '@/app/guards/RequireRole';
 import { ROUTES } from '@/app/routes';
 import { MOCK_GUARDIAN_CONSENTS, type GuardianConsentItem } from '@/shared/data/showcaseData';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 
-export default function GuardianConsentsRoute() {
+function GuardianConsentsContent() {
   const [items, setItems] = useState<GuardianConsentItem[]>(MOCK_GUARDIAN_CONSENTS);
 
   const updateStatus = (id: string, nextStatus: GuardianConsentItem['status']) => {
@@ -30,7 +31,7 @@ export default function GuardianConsentsRoute() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <Badge tone="gold">Protection des Mineurs FEBBA</Badge>
+          <Badge tone="gold">Espace Tuteur · Sans validation FEBBA requise</Badge>
           <h1 className="text-2xl font-extrabold text-brand-navy dark:text-white sm:text-3xl">
             Consentements des joueurs sous tutelle
           </h1>
@@ -150,5 +151,13 @@ export default function GuardianConsentsRoute() {
         </Link>
       </Card>
     </div>
+  );
+}
+
+export default function GuardianConsentsRoute() {
+  return (
+    <RequireRole allowedRoles={['GUARDIAN']}>
+      <GuardianConsentsContent />
+    </RequireRole>
   );
 }

@@ -19,7 +19,7 @@ export const subscriptionHandlers = [
     return HttpResponse.json(mockSubscriptions);
   }),
 
-  http.get(`${API_BASE}/subscriptions/{subscriptionId}`, ({ params }) => {
+  http.get(`${API_BASE}/subscriptions/:subscriptionId`, ({ params }) => {
     const subscriptionId = params['subscriptionId'] as string;
     const mockSubscriptions = [
       {
@@ -64,7 +64,7 @@ export const subscriptionHandlers = [
     return HttpResponse.json(subscription, { status: 201 });
   }),
 
-  http.delete(`${API_BASE}/subscriptions/{subscriptionId}`, () => {
+  http.delete(`${API_BASE}/subscriptions/:subscriptionId`, () => {
     return new HttpResponse(null, { status: 204 });
   }),
 ];

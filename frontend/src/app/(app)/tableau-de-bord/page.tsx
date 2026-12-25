@@ -6,6 +6,7 @@ import {
   Calendar,
   CreditCard,
   Eye,
+  Lock,
   MessageSquare,
   ShieldCheck,
   TrendingUp,
@@ -13,21 +14,27 @@ import {
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
+import { RequireRole } from '@/app/guards/RequireRole';
 import { useAuthSession } from '@/app/providers';
 import { ROUTES } from '@/app/routes';
+import { AccountStatusBanner } from '@/shared/components/AccountStatusGate';
+import { getStatusCapabilities } from '@/shared/lib/accountStatus';
 import { BASKETBALL_EVENTS, RECRUITMENT_OFFERS } from '@/shared/data/showcaseData';
 import { fr } from '@/shared/i18n/fr';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 
-export default function DashboardRoute() {
+function PlayerDashboardContent() {
   const { user } = useAuthSession();
+  const capabilities = getStatusCapabilities(user);
   const topOffers = RECRUITMENT_OFFERS.slice(0, 2);
   const nextEvent = BASKETBALL_EVENTS[0];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      <h2 className="sr-only">Tableau de bord</h2>
+
       {/* Welcome Banner */}
       <section className="relative overflow-hidden rounded-3xl bg-brand-navy p-6 text-white shadow-elevated sm:p-8">
         <div
@@ -37,17 +44,14 @@ export default function DashboardRoute() {
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="orange">{user ? fr.roles[user.role] : 'Membre'}</Badge>
+              <Badge tone="orange">{user ? fr.roles[user.role] : 'Joueur'}</Badge>
               <Badge
                 tone={
-                  user?.validationStatus === 'APPROVED' ||
-                  user?.validationStatus === 'NOT_APPLICABLE'
-                    ? 'success'
-                    : 'gold'
+                  capabilities.isApproved ? 'success' : capabilities.isRejected ? 'danger' : 'gold'
                 }
               >
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                {user ? fr.statuses[user.validationStatus] : fr.statuses.APPROVED}
+                {user ? fr.statuses[user.validationStatus] : fr.statuses.PENDING}
               </Badge>
             </div>
             <h1 className="text-2xl font-extrabold text-white sm:text-3xl">
@@ -60,12 +64,19 @@ export default function DashboardRoute() {
           </div>
 
           <div className="flex flex-wrap gap-2.5">
-            <Link href={ROUTES.profile}>
-              <Button variant="primary">
-                <User className="h-4 w-4" aria-hidden="true" />
-                Mon profil pro
+            {capabilities.canMutate ? (
+              <Link href={ROUTES.profile}>
+                <Button variant="primary">
+                  <User className="h-4 w-4" aria-hidden="true" />
+                  Mon profil pro
+                </Button>
+              </Link>
+            ) : (
+              <Button variant="primary" disabled title="Compte non validé FEBBA">
+                <Lock className="h-4 w-4" aria-hidden="true" />
+                Édition profil bloquée
               </Button>
-            </Link>
+            )}
             <Link href={ROUTES.messages}>
               <Button
                 variant="outline"
@@ -79,6 +90,12 @@ export default function DashboardRoute() {
         </div>
       </section>
 
+      <AccountStatusBanner
+        user={user}
+        pendingMessage="Votre licence joueur est en cours de vérification FEBBA. Les candidatures aux offres, l'inscription aux détections et la mise en avant recruteurs sont désactivées jusqu'à validation."
+        approvedMessage="Votre fiche joueur est visible par les clubs homologués et vous pouvez postuler aux offres."
+      />
+
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card interactive className="space-y-1">
@@ -86,9 +103,11 @@ export default function DashboardRoute() {
             <span>Vues recruteurs (30j)</span>
             <Eye className="h-4 w-4 text-brand-orange" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-extrabold text-brand-navy dark:text-white">48</p>
+          <p className="text-2xl font-extrabold text-brand-navy dark:text-white">
+            {capabilities.isApproved ? '48' : '0'}
+          </p>
           <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-            +18% cette semaine
+            {capabilities.isApproved ? '+18% cette semaine' : 'En attente de validation'}
           </span>
         </Card>
 
@@ -104,7 +123,7 @@ export default function DashboardRoute() {
             href={ROUTES.offers}
             className="text-[11px] font-bold text-brand-orange hover:underline"
           >
-            Voir les offres →
+            Consulter (lecture) →
           </Link>
         </Card>
 
@@ -153,21 +172,35 @@ export default function DashboardRoute() {
           </div>
           <div className="space-y-3">
             {topOffers.map((offer) => (
-              <Link
+              <div
                 key={offer.id}
-                href={ROUTES.offers}
-                className="block rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 transition-colors hover:border-brand-orange/60 dark:border-slate-700/70 dark:bg-[#0D111D]"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-700/70 dark:bg-[#0D111D]"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-brand-navy dark:text-white">
-                    {offer.title}
-                  </h3>
-                  <Badge tone="orange">{offer.contractType}</Badge>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-bold text-brand-navy dark:text-white">
+                      {offer.title}
+                    </h3>
+                    <Badge tone="orange">{offer.contractType}</Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    {offer.clubName} · {offer.city} · Clôture {offer.deadline}
+                  </p>
                 </div>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {offer.clubName} · {offer.city} · Clôture {offer.deadline}
-                </p>
-              </Link>
+
+                {capabilities.canMutate ? (
+                  <Link href={ROUTES.offers}>
+                    <Button variant="primary" size="sm">
+                      Postuler
+                    </Button>
+                  </Link>
+                ) : (
+                  <Button variant="outline" size="sm" disabled>
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    Candidature bloquée
+                  </Button>
+                )}
+              </div>
             ))}
           </div>
         </Card>
@@ -185,12 +218,19 @@ export default function DashboardRoute() {
               <p className="text-xs text-slate-600 dark:text-slate-300">
                 {nextEvent.dateLabel} · {nextEvent.venue}, {nextEvent.city}
               </p>
-              <Link href={ROUTES.events} className="block pt-1">
-                <Button variant="primary" size="sm" className="w-full">
-                  Réserver ma place
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              {capabilities.canMutate ? (
+                <Link href={ROUTES.events} className="block pt-1">
+                  <Button variant="primary" size="sm" className="w-full">
+                    Réserver ma place
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </Link>
+              ) : (
+                <Button variant="outline" size="sm" className="w-full" disabled>
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  Réservation désactivée (validation requise)
                 </Button>
-              </Link>
+              )}
             </Card>
           ) : null}
 
@@ -220,7 +260,7 @@ export default function DashboardRoute() {
               <Link href={ROUTES.profile}>
                 <Button variant="outline" size="sm" className="w-full justify-start">
                   <User className="h-4 w-4 text-brand-orange" aria-hidden="true" />
-                  Éditer profil
+                  Mon profil
                 </Button>
               </Link>
             </div>
@@ -228,5 +268,13 @@ export default function DashboardRoute() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function DashboardRoute() {
+  return (
+    <RequireRole allowedRoles={['PLAYER']}>
+      <PlayerDashboardContent />
+    </RequireRole>
   );
 }

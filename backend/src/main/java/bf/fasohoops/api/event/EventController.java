@@ -1,8 +1,9 @@
 package bf.fasohoops.api.event;
 
+import bf.fasohoops.api.auth.AuthService;
+import bf.fasohoops.api.common.pagination.BoundedPageRequest;
+import bf.fasohoops.api.common.pagination.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Future;
@@ -10,17 +11,16 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
-import bf.fasohoops.api.common.pagination.PageResponse;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -51,6 +51,7 @@ public class EventController {
     @GetMapping
     @Operation(summary = "Lister les événements d'un club ou rechercher des événements publics")
     public ResponseEntity<PageResponse<Event>> getEvents(
+            @AuthenticationPrincipal Jwt jwt,
             @RequestParam(required = false) UUID clubId,
             @RequestParam(required = false) String eventType,
             @RequestParam(required = false) String city,
@@ -58,39 +59,51 @@ public class EventController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
 
-        PageRequest pageable = PageRequest.of(page, size);
-        if (clubId != null) {
-            var events = eventService.getEventsByClub(clubId);
-            Page<Event> pageResult = new PageImpl<>(events, pageable, events.size());
-            return ResponseEntity.ok(PageResponse.of(pageResult));
-        } else {
-            List<Event> events = eventService.searchEvents(eventType, city, isPublic);
-            Page<Event> pageResult = new PageImpl<>(events, pageable, events.size());
-            return ResponseEntity.ok(PageResponse.of(pageResult));
-        }
+        Pageable pageable = BoundedPageRequest.of(
+                page, size, null, Map.of("startAt", "start_at", "createdAt", "created_at"), "start_at");
+        // Un visiteur non authentifié ne peut consulter que les événements publics.
+        boolean isAuthenticated = jwt != null;
+        List<Event> events = (isAuthenticated && clubId != null)
+                ? eventService.getEventsByClub(clubId)
+                : eventService.searchEvents(eventType, city, isAuthenticated ? isPublic : Boolean.TRUE);
+        int start = (int) Math.min(pageable.getOffset(), events.size());
+        int end = Math.min(start + pageable.getPageSize(), events.size());
+        Page<Event> pageResult = new PageImpl<>(events.subList(start, end), pageable, events.size());
+        return ResponseEntity.ok(PageResponse.of(pageResult));
     }
 
     @GetMapping("/{eventId}")
     @Operation(summary = "Récupérer un événement par ID")
-    public Event getEvent(@PathVariable UUID eventId) {
-        return eventService.getEventById(eventId);
+    public Event getEvent(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID eventId) {
+        Event event = eventService.getEventById(eventId);
+        if (jwt == null && !Boolean.TRUE.equals(event.isPublic())) {
+            throw new AuthService.AuthFailure(403, "EVENT_PRIVATE", "Authentification requise pour cet événement privé.");
+        }
+        return event;
     }
 
     @PutMapping("/{eventId}")
     @Operation(summary = "Mettre à jour un événement")
     public Event updateEvent(
+            @AuthenticationPrincipal Jwt jwt,
             @PathVariable UUID eventId,
             @Valid @RequestBody EventUpdateRequest body) {
+        UUID clubId = UUID.fromString(jwt.getSubject());
         return eventService.updateEvent(
-                eventId, body.title(), body.description(), body.eventType(),
+                eventId, clubId, body.title(), body.description(), body.eventType(),
                 body.startAt(), body.endAt(), body.location(), body.city(),
                 body.isPublic(), body.maxParticipants());
     }
 
     @DeleteMapping("/{eventId}")
     @Operation(summary = "Supprimer un événement")
-    public ResponseEntity<Void> deleteEvent(@PathVariable UUID eventId) {
-        eventService.deleteEvent(eventId);
+    public ResponseEntity<Void> deleteEvent(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID eventId) {
+        UUID clubId = UUID.fromString(jwt.getSubject());
+        eventService.deleteEvent(eventId, clubId);
         return ResponseEntity.noContent().build();
     }
 

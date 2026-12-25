@@ -1,10 +1,14 @@
 'use client';
 
-import { ArrowRight, Plus, ShieldCheck, Users } from 'lucide-react';
+import { ArrowRight, Lock, Plus, ShieldCheck, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { mockPlayers } from '@/api/mocks/db';
+import { RequireRole } from '@/app/guards/RequireRole';
+import { useAuthSession } from '@/app/providers';
 import { ROUTES } from '@/app/routes';
+import { AccountStatusBanner } from '@/shared/components/AccountStatusGate';
+import { getStatusCapabilities } from '@/shared/lib/accountStatus';
 import { POSITION_LABELS } from '@/shared/data/showcaseData';
 import { cn } from '@/shared/lib/cn';
 import { formatHeightCm } from '@/shared/lib/formatters';
@@ -14,7 +18,9 @@ import { Card } from '@/shared/ui/Card';
 
 type SquadCategory = 'Toutes' | 'Senior Élite' | 'U18 Espoirs';
 
-export default function ClubTeamsRoute() {
+function ClubTeamsContent() {
+  const { user } = useAuthSession();
+  const capabilities = getStatusCapabilities(user);
   const [category, setCategory] = useState<SquadCategory>('Toutes');
   const [roster, setRoster] = useState(
     mockPlayers.map((p, idx) => ({
@@ -28,11 +34,12 @@ export default function ClubTeamsRoute() {
     })),
   );
 
-  const visibleRoster = roster.filter((player) =>
-    category === 'Toutes' ? true : player.squad === category,
-  );
+  const visibleRoster = roster
+    .filter((player) => (capabilities.canAccessMinors ? true : player.squad !== 'U18 Espoirs'))
+    .filter((player) => (category === 'Toutes' ? true : player.squad === category));
 
   const handleQuickAdd = () => {
+    if (!capabilities.canMutate) return;
     const nextNum = roster.length + 1;
     setRoster((prev) => [
       ...prev,
@@ -63,8 +70,17 @@ export default function ClubTeamsRoute() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={handleQuickAdd}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!capabilities.canMutate}
+            onClick={handleQuickAdd}
+          >
+            {capabilities.canMutate ? (
+              <Plus className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Lock className="h-4 w-4" aria-hidden="true" />
+            )}
             Ajouter un joueur démo
           </Button>
           <Link href={ROUTES.clubDashboard}>
@@ -76,24 +92,28 @@ export default function ClubTeamsRoute() {
         </div>
       </div>
 
+      <AccountStatusBanner user={user} />
+
       <div className="flex flex-wrap gap-2">
-        {(['Toutes', 'Senior Élite', 'U18 Espoirs'] as const).map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => {
-              setCategory(cat);
-            }}
-            className={cn(
-              'min-h-[40px] rounded-pill px-4 text-sm font-bold transition-colors',
-              category === cat
-                ? 'bg-brand-orange text-white'
-                : 'border border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-surface-cardDark dark:text-slate-300',
-            )}
-          >
-            {cat}
-          </button>
-        ))}
+        {(['Toutes', 'Senior Élite', 'U18 Espoirs'] as const)
+          .filter((cat) => (capabilities.canAccessMinors ? true : cat !== 'U18 Espoirs'))
+          .map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => {
+                setCategory(cat);
+              }}
+              className={cn(
+                'min-h-[40px] rounded-pill px-4 text-sm font-bold transition-colors',
+                category === cat
+                  ? 'bg-brand-orange text-white'
+                  : 'border border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-surface-cardDark dark:text-slate-300',
+              )}
+            >
+              {cat}
+            </button>
+          ))}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -144,7 +164,7 @@ export default function ClubTeamsRoute() {
                 </Button>
               </Link>
               <Link href={ROUTES.messages}>
-                <Button variant="ghost" size="sm">
+                <Button variant="ghost" size="sm" disabled={!capabilities.canMutate}>
                   Message
                 </Button>
               </Link>
@@ -153,5 +173,13 @@ export default function ClubTeamsRoute() {
         ))}
       </div>
     </div>
+  );
+}
+
+export default function ClubTeamsRoute() {
+  return (
+    <RequireRole allowedRoles={['CLUB']}>
+      <ClubTeamsContent />
+    </RequireRole>
   );
 }

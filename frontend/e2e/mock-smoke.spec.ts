@@ -92,3 +92,20 @@ test('@mock public showcase, scouting detail and authenticated profile journey',
 
   expect(pageErrors).toEqual([]);
 });
+
+test('@mock role and status dashboards enforce routing and restrictions after login', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+
+  // Club PENDING -> redirected to /club/tableau-de-bord with disabled publishing and blocked minors
+  await page.goto('/connexion');
+  await page.getByRole('button', { name: 'Club (ASFB)' }).click();
+  await page.getByRole('button', { name: 'Se connecter' }).click();
+
+  await expect(page).toHaveURL(/\/club\/tableau-de-bord/);
+  await expect(page.getByRole('heading', { name: 'Espace Représentant Club' })).toBeVisible();
+  await expect(page.getByText(/Compte Club en attente de validation FEBBA/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Publication bloquée/i })).toBeDisabled();
+  await expect(page.getByText(/Accès mineurs bloqué/i)).toBeVisible();
+});

@@ -43,23 +43,22 @@ export interface Payment {
 }
 
 export interface PaymentInitiationRequest {
-  planId: string;
+  subscriptionId?: string | null;
   provider: PaymentProvider;
-  phoneNumber: string;
-}
-
-export interface PaymentInitiationResponse {
   transactionId: string;
+  amountFcfa: number;
+  phoneNumber?: string;
   redirectUrl?: string;
-  status: PaymentStatus;
 }
 
 export interface PaymentStatusResponse {
+  id?: string;
   transactionId: string;
   status: PaymentStatus;
   amountFcfa: number;
   paidAt?: string;
-  receiptNumber?: string;
+  updatedAt?: string;
+  receiptNumber?: string | null;
 }
 
 export interface SubscriptionCreateRequest {
@@ -69,10 +68,9 @@ export interface SubscriptionCreateRequest {
 }
 
 export const PAYMENT_ENDPOINTS = {
-  plans: '/subscriptions/plans',
   initiate: '/payments/initiate',
-  status: (txId: string) => `/payments/${txId}/status`,
-  receipt: (txId: string) => `/payments/${txId}/receipt`,
+  list: '/payments',
+  status: (paymentId: string) => `/payments/${paymentId}/status`,
   subscriptions: '/subscriptions',
   subscriptionDetail: (id: string) => `/subscriptions/${id}`,
   cancelSubscription: (id: string) => `/subscriptions/${id}`,

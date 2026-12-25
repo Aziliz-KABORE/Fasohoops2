@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Bell,
   Briefcase,
   LayoutDashboard,
   LogOut,
@@ -128,6 +129,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </Link>
             ) : null}
 
+            <Link href={ROUTES.notifications} aria-label="Notifications">
+              <Button
+                variant={isActive(ROUTES.notifications) ? 'secondary' : 'ghost'}
+                size="sm"
+                className="min-h-[44px]"
+              >
+                <Bell className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden xl:inline">Alertes</span>
+              </Button>
+            </Link>
+
             <Link href={ROUTES.messages} aria-label={fr.nav.messages}>
               <Button
                 variant={isActive(ROUTES.messages) ? 'secondary' : 'ghost'}
@@ -187,6 +199,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   {item.label}
                 </Link>
               ))}
+              <Link
+                href={ROUTES.notifications}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                }}
+                className="flex min-h-[44px] items-center rounded-xl px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                Notifications
+              </Link>
               <Link
                 href={ROUTES.stats}
                 onClick={() => {
