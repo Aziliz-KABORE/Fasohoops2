@@ -84,6 +84,50 @@ export interface PlayerSummary {
   ast?: number | null;
 }
 
+export type PortfolioMediaKind = 'IMAGE' | 'VIDEO';
+
+export interface UserPortfolioItem {
+  id: string;
+  mediaKind: PortfolioMediaKind;
+  mediaUrl: string;
+  title: string;
+  category: string;
+  description: string | null;
+  createdAt?: string;
+}
+
+export interface UserAchievement {
+  id: string;
+  title: string;
+  season: string | null;
+  category: string;
+  highlightStat: string | null;
+  description: string | null;
+  createdAt?: string;
+}
+
+export interface UserFullProfile {
+  id: string;
+  email: string;
+  fullName: string;
+  role: string;
+  validationStatus: AccountValidationStatus;
+  city: string | null;
+  avatarUrl: string | null;
+  bio: string | null;
+  phone: string | null;
+  clubName: string | null;
+  league: string | null;
+  registrationNumber: string | null;
+  certificationLevel: string | null;
+  experienceYears: number | null;
+  specialty: string | null;
+  agencyName: string | null;
+  licenseNumber: string | null;
+  achievements: UserAchievement[];
+  portfolio: UserPortfolioItem[];
+}
+
 export interface PlayerDetail extends PlayerSummary {
   weightKg: number | null;
   nationality: string;
@@ -91,6 +135,8 @@ export interface PlayerDetail extends PlayerSummary {
   bio: string | null;
   videoUrl: string | null;
   goals?: string[];
+  achievements?: UserAchievement[];
+  portfolio?: UserPortfolioItem[];
   contactEmail?: string;
   contactPhone?: string;
 }
@@ -109,4 +155,14 @@ export const PLAYER_ENDPOINTS = {
   detail: (id: string) => `/players/${id}`,
   me: '/players/me',
   meReviewRequests: '/players/me/review-requests',
+} as const;
+
+export const PROFILE_ENDPOINTS = {
+  me: '/profile/me',
+  avatar: '/profile/me/avatar',
+  mediaUpload: '/profile/me/media/upload',
+  mediaLink: '/profile/me/media/link',
+  portfolioItem: (id: string) => `/profile/me/portfolio/${id}`,
+  achievements: '/profile/me/achievements',
+  achievementItem: (id: string) => `/profile/me/achievements/${id}`,
 } as const;

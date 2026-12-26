@@ -135,9 +135,17 @@ export default function PlayerDetailPage() {
         />
         <div className="relative z-10 flex flex-col justify-between gap-6 md:flex-row md:items-center">
           <div className="flex items-start gap-4 sm:gap-5">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-orange to-amber-500 text-3xl font-extrabold text-white shadow-glow">
-              {displayName.charAt(0).toUpperCase()}
-            </div>
+            {player.avatarUrl ? (
+              <img
+                src={player.avatarUrl}
+                alt={displayName}
+                className="h-20 w-20 shrink-0 rounded-2xl border-2 border-brand-orange/70 object-cover shadow-glow"
+              />
+            ) : (
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-orange to-amber-500 text-3xl font-extrabold text-white shadow-glow">
+                {displayName.charAt(0).toUpperCase()}
+              </div>
+            )}
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="orange">{positionLabel}</Badge>
@@ -388,9 +396,35 @@ export default function PlayerDetailPage() {
             <div className="flex items-center gap-2">
               <Trophy className="h-5 w-5 text-brand-gold" aria-hidden="true" />
               <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
-                Objectifs &amp; Parcours déclaré
+                Exploits, Palmarès &amp; Objectifs
               </h2>
             </div>
+            {player.achievements && player.achievements.length > 0 ? (
+              <ul className="space-y-3 text-sm">
+                {player.achievements.map((ach) => (
+                  <li
+                    key={ach.id}
+                    className="space-y-1 rounded-xl border border-amber-200/70 bg-amber-50/50 p-3 dark:border-amber-900/40 dark:bg-amber-950/20"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-extrabold text-brand-navy dark:text-white">
+                        {ach.title}
+                      </span>
+                      {ach.season ? <Badge tone="gold">{ach.season}</Badge> : null}
+                    </div>
+                    {ach.highlightStat ? (
+                      <p className="text-xs font-bold text-brand-orange">{ach.highlightStat}</p>
+                    ) : null}
+                    {ach.description ? (
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        {ach.description}
+                      </p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
             {player.goals && player.goals.length > 0 ? (
               <ul className="space-y-3 text-sm">
                 {player.goals.map((goal) => (
@@ -406,16 +440,16 @@ export default function PlayerDetailPage() {
                   </li>
                 ))}
               </ul>
-            ) : (
+            ) : !player.achievements || player.achievements.length === 0 ? (
               <p className="text-sm text-slate-600 dark:text-slate-300">
-                Aucun objectif ou distinction renseigné sur le profil pour le moment.
+                Aucun exploit ou objectif renseigné sur le profil pour le moment.
               </p>
-            )}
+            ) : null}
           </Card>
 
           <Card className="space-y-4">
             <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
-              Situation actuelle
+              Portfolio &amp; Situation actuelle
             </h2>
             <div className="space-y-3 border-l-2 border-brand-orange/40 pl-4 text-sm">
               <div>
@@ -428,6 +462,52 @@ export default function PlayerDetailPage() {
                 </p>
               </div>
             </div>
+
+            {player.portfolio && player.portfolio.length > 0 ? (
+              <div className="grid gap-3 pt-2 sm:grid-cols-2">
+                {player.portfolio.map((item) => (
+                  <div
+                    key={item.id}
+                    className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-[#0D111D]"
+                  >
+                    {item.mediaKind === 'IMAGE' ? (
+                      <img
+                        src={item.mediaUrl}
+                        alt={item.title}
+                        className="h-36 w-full object-cover"
+                      />
+                    ) : item.mediaUrl.startsWith('/api/') ||
+                      /\.(mp4|webm)(\?|$)/i.test(item.mediaUrl) ? (
+                      <video
+                        src={item.mediaUrl}
+                        controls
+                        playsInline
+                        className="h-36 w-full bg-black"
+                      >
+                        <track kind="captions" />
+                      </video>
+                    ) : (
+                      <a
+                        href={item.mediaUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex h-36 items-center justify-center gap-2 bg-brand-navy/90 px-3 text-xs font-bold text-white hover:bg-brand-navy"
+                      >
+                        <Video className="h-5 w-5 text-brand-orange" aria-hidden="true" />
+                        Ouvrir la vidéo
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    )}
+                    <div className="p-2.5">
+                      <p className="truncate text-xs font-bold text-brand-navy dark:text-white">
+                        {item.title}
+                      </p>
+                      <p className="text-[11px] text-slate-500">{item.category}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </Card>
         </div>
       )}

@@ -32,6 +32,16 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 
+  it('n’expose jamais d’onglet Admin FEBBA sur la page publique de connexion', () => {
+    renderWithProviders(
+      <AppProviders>
+        <LoginPage />
+      </AppProviders>,
+    );
+
+    expect(screen.queryByRole('tab', { name: /Admin/i })).not.toBeInTheDocument();
+  });
+
   it('affiche l’étape MFA quand le compte requiert la double authentification', async () => {
     const user = userEvent.setup();
     renderWithProviders(

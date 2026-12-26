@@ -8,7 +8,6 @@ import {
   KeyRound,
   Lock,
   Shield,
-  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Trophy,
@@ -39,11 +38,12 @@ import { loginSchema, type LoginFormValues } from '../schemas/authSchemas';
 const demoAccounts = [
   { label: 'Joueur (Amadou)', email: 'amadou.ouedraogo@fasohoops.bf', pass: 'fasohoops-demo' },
   { label: 'Club (ASFB)', email: 'contact@asfb-basket.bf', pass: 'fasohoops-demo' },
-  { label: 'Admin FEBBA (MFA)', email: 'admin@febba.bf', pass: 'fasohoops-demo' },
 ];
 
+type PublicLoginRole = Exclude<UserRole, 'ADMIN'>;
+
 const loginProfileMeta: Record<
-  UserRole,
+  PublicLoginRole,
   {
     label: string;
     subtitle: string;
@@ -103,23 +103,14 @@ const loginProfileMeta: Record<
     destinationLabel: 'Espace Consentements Tuteur',
     icon: Shield,
   },
-  ADMIN: {
-    label: 'Admin FEBBA',
-    subtitle: 'Homologuez les clubs/coachs/agents et suivez l’évolution de la plateforme.',
-    emailLabel: 'E-mail administrateur FEBBA',
-    emailPlaceholder: 'admin@febba.bf',
-    securityNote: 'Session MFA (code TOTP à 6 chiffres) strictement requise pour le back-office.',
-    destinationLabel: 'Administration & Pilotage FEBBA',
-    icon: ShieldAlert,
-  },
 };
 
-const loginProfiles: UserRole[] = ['PLAYER', 'CLUB', 'COACH', 'AGENT', 'GUARDIAN', 'ADMIN'];
+const loginProfiles: PublicLoginRole[] = ['PLAYER', 'CLUB', 'COACH', 'AGENT', 'GUARDIAN'];
 
 export default function LoginPage() {
   const router = useRouter();
   const { setSession } = useAuthSession();
-  const [selectedProfile, setSelectedProfile] = useState<UserRole>('PLAYER');
+  const [selectedProfile, setSelectedProfile] = useState<PublicLoginRole>('PLAYER');
   const [serverError, setServerError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [mfaChallengeToken, setMfaChallengeToken] = useState<string | null>(null);
@@ -276,7 +267,7 @@ export default function LoginPage() {
             <div
               role="tablist"
               aria-label="Profil de connexion"
-              className="grid grid-cols-3 gap-1.5 sm:grid-cols-6"
+              className="grid grid-cols-3 gap-1.5 sm:grid-cols-5"
             >
               {loginProfiles.map((roleKey) => {
                 const meta = loginProfileMeta[roleKey];

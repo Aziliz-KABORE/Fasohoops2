@@ -39,9 +39,17 @@ export function PlayerCard({ player }: { player: PlayerSummary }) {
       <Card interactive className="h-full">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-orange to-amber-500 text-lg font-extrabold text-white shadow-sm transition-transform duration-ui group-hover:scale-105">
-              {initial}
-            </div>
+            {player.avatarUrl ? (
+              <img
+                src={player.avatarUrl}
+                alt={displayName}
+                className="h-12 w-12 shrink-0 rounded-2xl object-cover shadow-sm transition-transform duration-ui group-hover:scale-105"
+              />
+            ) : (
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-orange to-amber-500 text-lg font-extrabold text-white shadow-sm transition-transform duration-ui group-hover:scale-105">
+                {initial}
+              </div>
+            )}
             <div>
               <h2 className="text-base font-extrabold text-brand-navy transition-colors group-hover:text-brand-orange dark:text-white">
                 {displayName}

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.dao.DataIntegrityViolationException;
 import jakarta.validation.ConstraintViolationException;
@@ -263,6 +264,20 @@ public class GlobalExceptionHandler {
     // -------------------------------------------------------------------------
     // 404 — Ressource introuvable
     // -------------------------------------------------------------------------
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> handleMaxUploadSize(MaxUploadSizeExceededException ex,
+                                                        HttpServletRequest request) {
+        ApiError body = ApiError.builder()
+                .type(BASE_TYPE + "media-too-large")
+                .title("Fichier trop volumineux")
+                .status(HttpStatus.PAYLOAD_TOO_LARGE.value())
+                .code("MEDIA_TOO_LARGE")
+                .detail("Le fichier dépasse la limite maximale autorisée (5 Mo par requête).")
+                .instance(request.getRequestURI())
+                .build();
+        return problem(HttpStatus.PAYLOAD_TOO_LARGE, body);
+    }
 
     @ExceptionHandler({NoSuchElementException.class, NoResourceFoundException.class})
     public ResponseEntity<ApiError> handleNotFound(
