@@ -36,7 +36,6 @@ public class UserProfilePortfolioService {
                        a.city,
                        u.avatar_url,
                        u.bio,
-                       u.phone,
                        cp.club_name,
                        cp.league,
                        cp.registration_number,
@@ -60,7 +59,7 @@ public class UserProfilePortfolioService {
                 rs.getString("city"),
                 rs.getString("avatar_url"),
                 rs.getString("bio"),
-                rs.getString("phone"),
+                null,
                 rs.getString("club_name"),
                 rs.getString("league"),
                 rs.getString("registration_number"),
@@ -112,13 +111,12 @@ public class UserProfilePortfolioService {
         }
 
         jdbc.update("""
-                INSERT INTO user_profiles(account_id, bio, phone)
-                VALUES (?, ?, ?)
+                INSERT INTO user_profiles(account_id, bio)
+                VALUES (?, ?)
                 ON CONFLICT (account_id) DO UPDATE
                    SET bio = COALESCE(EXCLUDED.bio, user_profiles.bio),
-                       phone = COALESCE(EXCLUDED.phone, user_profiles.phone),
                        updated_at = NOW()
-                """, accountId, trimToNull(request.bio()), trimToNull(request.phone()));
+                """, accountId, trimToNull(request.bio()));
 
         if ("CLUB".equals(existingRole)) {
             jdbc.update("""

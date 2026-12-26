@@ -309,12 +309,6 @@ export function ProfilePortfolioStudio({
             <div className="grid gap-4 sm:grid-cols-2">
               <Input label="Nom affiché" name="fullName" defaultValue={profile.fullName} required />
               <Input label="Ville" name="city" defaultValue={profile.city ?? ''} />
-              <Input
-                label="Téléphone (optionnel)"
-                name="phone"
-                placeholder="+226 70 00 00 00"
-                defaultValue={profile.phone ?? ''}
-              />
               {userRole === 'CLUB' ? (
                 <>
                   <Input
