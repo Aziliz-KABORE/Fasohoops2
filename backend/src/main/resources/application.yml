@@ -78,6 +78,8 @@ sentry:
 
 # Config applicative personnalisée
 app:
+  seed:
+    enabled: ${APP_SEED_ENABLED:false}
   guardian:
     # Invitation delivery is intentionally disabled until an e-mail provider is selected and integrated.
     invitations:

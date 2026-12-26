@@ -1,5 +1,8 @@
 import type { NextConfig } from 'next';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:8080';
 const publicApiOrigin = process.env.NEXT_PUBLIC_API_URL ?? '';
 const connectSrc = [
@@ -9,6 +12,9 @@ const connectSrc = [
 ].join(' ');
 
 const nextConfig: NextConfig = {
+  turbopack: {
+    root: rootDir,
+  },
   outputFileTracingIncludes: {
     '/logo': ['./src/app/(app)/logo.img/**/*', './public/logo.svg'],
   },
