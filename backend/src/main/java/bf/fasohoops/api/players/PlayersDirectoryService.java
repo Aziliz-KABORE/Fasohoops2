@@ -232,6 +232,36 @@ public class PlayersDirectoryService {
                 "SELECT goal FROM player_profile_goals WHERE account_id = ? ORDER BY position",
                 (goalRs, n) -> goalRs.getString("goal"), playerId);
 
+        List<AchievementSummary> achievements = jdbc.query("""
+                SELECT id, title, season, category, highlight_stat, description
+                  FROM user_achievements
+                 WHERE account_id = ?
+                 ORDER BY created_at DESC
+                 LIMIT 20
+                """, (ar, n) -> new AchievementSummary(
+                ar.getString("id"),
+                ar.getString("title"),
+                ar.getString("season"),
+                ar.getString("category"),
+                ar.getString("highlight_stat"),
+                ar.getString("description")
+        ), playerId);
+
+        List<PortfolioSummary> portfolio = jdbc.query("""
+                SELECT id, media_kind, media_url, title, category, description
+                  FROM user_portfolio_items
+                 WHERE account_id = ?
+                 ORDER BY created_at DESC
+                 LIMIT 24
+                """, (pr, n) -> new PortfolioSummary(
+                pr.getString("id"),
+                pr.getString("media_kind"),
+                pr.getString("media_url"),
+                pr.getString("title"),
+                pr.getString("category"),
+                pr.getString("description")
+        ), playerId);
+
         String displayName = privacyPolicy.visibleDisplayName(raw.fullName(), playerId, viewerCtx, isMinor);
         boolean contactVisible = canContact(viewer, playerId, isMinor, raw.hasActiveConsent());
 
@@ -254,7 +284,9 @@ public class PlayersDirectoryService {
                 goals,
                 null,
                 null,
-                null
+                null,
+                achievements,
+                portfolio
         );
     }
 
@@ -313,6 +345,24 @@ public class PlayersDirectoryService {
             Double ast
     ) {}
 
+    public record AchievementSummary(
+            String id,
+            String title,
+            String season,
+            String category,
+            String highlightStat,
+            String description
+    ) {}
+
+    public record PortfolioSummary(
+            String id,
+            String mediaKind,
+            String mediaUrl,
+            String title,
+            String category,
+            String description
+    ) {}
+
     public record PlayerDirectoryDetail(
             String id,
             String displayName,
@@ -332,7 +382,9 @@ public class PlayersDirectoryService {
             List<String> goals,
             Double pts,
             Double reb,
-            Double ast
+            Double ast,
+            List<AchievementSummary> achievements,
+            List<PortfolioSummary> portfolio
     ) {}
 
     private record PlayerRaw(

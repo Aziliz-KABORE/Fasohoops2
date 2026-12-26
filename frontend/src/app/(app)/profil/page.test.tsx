@@ -222,7 +222,7 @@ describe('Profil joueur privé', () => {
     ).toBeInTheDocument();
   });
 
-  it('refuse l’accès aux rôles non joueurs sans appeler le profil', async () => {
+  it('charge le studio profil universel pour les rôles non joueurs sans appeler /players/me', async () => {
     mockSession({ ...playerUser, role: 'CLUB', email: 'club@example.bf' });
     let profileCalled = false;
     server.use(
@@ -234,7 +234,10 @@ describe('Profil joueur privé', () => {
 
     renderWithProviders(<ProfileRoute />);
 
-    expect(await screen.findByText(/réservée aux comptes joueurs/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Personnalisation du profil & coordonnées/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Exploits, Palmarès & Records/i)).toBeInTheDocument();
     expect(profileCalled).toBe(false);
   });
 });

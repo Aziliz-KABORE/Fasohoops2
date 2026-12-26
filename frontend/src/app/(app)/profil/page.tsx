@@ -19,6 +19,7 @@ import {
   useRequestMyPlayerProfileReview,
   useUpdateMyPlayerProfile,
 } from '@/features/players/hooks/useMyPlayerProfile';
+import { ProfilePortfolioStudio } from '@/features/profile/components/ProfilePortfolioStudio';
 import { fr } from '@/shared/i18n/fr';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
@@ -185,19 +186,36 @@ export default function ProfileRoute() {
 
   if (user.role !== 'PLAYER') {
     return (
-      <div className="mx-auto max-w-3xl space-y-6 py-4">
-        <Card className="space-y-4">
-          <h1 className="text-2xl font-extrabold text-brand-navy dark:text-white">Mon profil</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            Cette page est réservée aux comptes joueurs. Les autres rôles disposent de leurs propres
-            espaces de travail.
-          </p>
-          <Link href={ROUTES.dashboard}>
-            <Button variant="outline" size="sm">
-              Retour au tableau de bord
-            </Button>
-          </Link>
-        </Card>
+      <div className="mx-auto max-w-4xl space-y-6 py-2">
+        <section className="relative overflow-hidden rounded-3xl bg-brand-navy p-6 text-white shadow-elevated sm:p-8">
+          <div
+            aria-hidden="true"
+            className="absolute -top-24 -right-16 h-72 w-72 rounded-full bg-brand-orange/25 blur-3xl"
+          />
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="orange">{fr.roles[user.role]}</Badge>
+                <Badge tone="gold">{fr.statuses[user.validationStatus]}</Badge>
+              </div>
+              <h1 className="text-3xl font-extrabold tracking-tight text-white">{user.fullName}</h1>
+              <p className="text-sm text-slate-300">
+                Personnalisez votre photo, vos exploits et votre portfolio sportif sur FasoHoops.BF.
+              </p>
+            </div>
+            <Link href={ROUTES.dashboard}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-white/25 bg-white/5 text-white hover:bg-white/15"
+              >
+                Retour au tableau de bord
+              </Button>
+            </Link>
+          </div>
+        </section>
+
+        <ProfilePortfolioStudio userRole={user.role} showIdentityEditor />
       </div>
     );
   }
@@ -647,6 +665,8 @@ export default function ProfileRoute() {
           ) : null}
         </div>
       </div>
+
+      <ProfilePortfolioStudio userRole="PLAYER" showIdentityEditor={false} />
     </div>
   );
 }

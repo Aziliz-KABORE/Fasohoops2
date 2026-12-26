@@ -111,8 +111,8 @@ public class MessagingController {
                   FROM accounts a
                   LEFT JOIN club_profiles cp ON cp.account_id = a.id
                  WHERE a.id <> ?
-                   AND ((a.role IN ('CLUB', 'COACH') AND a.validation_status = 'APPROVED')
-                        OR a.role = 'ADMIN')
+                   AND a.role IN ('CLUB', 'COACH')
+                   AND a.validation_status = 'APPROVED'
                  ORDER BY display_name ASC
                  LIMIT 50
                 """, (rs, n) -> new ContactCandidateDto(

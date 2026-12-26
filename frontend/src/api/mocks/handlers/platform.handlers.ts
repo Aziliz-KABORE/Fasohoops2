@@ -63,8 +63,128 @@ const mockThreads = MOCK_MESSAGE_THREADS.map((t) => ({
 
 const mockValidations = [...MOCK_VALIDATION_QUEUE];
 const mockEventRegistrations = new Set<string>();
+const mockUniversalProfile = {
+  id: 'usr-player-1',
+  email: 'utilisateur@fasohoops.bf',
+  fullName: 'Amadou Ouédraogo',
+  role: 'PLAYER',
+  validationStatus: 'NOT_APPLICABLE',
+  city: 'Ouagadougou',
+  avatarUrl: null as string | null,
+  bio: '',
+  phone: null as string | null,
+  clubName: null as string | null,
+  league: null as string | null,
+  registrationNumber: null as string | null,
+  certificationLevel: null as string | null,
+  experienceYears: null as number | null,
+  specialty: null as string | null,
+  agencyName: null as string | null,
+  licenseNumber: null as string | null,
+  achievements: [] as Array<{
+    id: string;
+    title: string;
+    season: string | null;
+    category: string;
+    highlightStat: string | null;
+    description: string | null;
+    createdAt: string;
+  }>,
+  portfolio: [] as Array<{
+    id: string;
+    mediaKind: 'IMAGE' | 'VIDEO';
+    mediaUrl: string;
+    title: string;
+    category: string;
+    description: string | null;
+    createdAt: string;
+  }>,
+};
 
 export const platformHandlers = [
+  http.get(`${API_BASE}/profile/me`, () => HttpResponse.json(mockUniversalProfile)),
+  http.put(`${API_BASE}/profile/me`, async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    Object.assign(mockUniversalProfile, body);
+    return HttpResponse.json(mockUniversalProfile);
+  }),
+  http.post(`${API_BASE}/profile/me/avatar`, () => {
+    const url = '/logo.svg';
+    mockUniversalProfile.avatarUrl = url;
+    return HttpResponse.json({
+      assetId: 'asset-avatar-1',
+      mediaUrl: url,
+      contentType: 'image/png',
+      mediaKind: 'IMAGE',
+      sizeBytes: 1024,
+    });
+  }),
+  http.post(`${API_BASE}/profile/me/media/upload`, ({ request }) => {
+    const url = new URL(request.url);
+    const title = url.searchParams.get('title') ?? 'Média sportif';
+    const category = url.searchParams.get('category') ?? 'MATCH';
+    const item = {
+      id: `port-${String(Date.now())}`,
+      mediaKind: 'IMAGE' as const,
+      mediaUrl: '/logo.svg',
+      title,
+      category,
+      description: url.searchParams.get('description'),
+      createdAt: new Date().toISOString(),
+    };
+    mockUniversalProfile.portfolio.unshift(item);
+    return HttpResponse.json(item, { status: 201 });
+  }),
+  http.post(`${API_BASE}/profile/me/media/link`, async ({ request }) => {
+    const body = (await request.json()) as {
+      mediaKind: 'IMAGE' | 'VIDEO';
+      mediaUrl: string;
+      title: string;
+      category?: string;
+      description?: string;
+    };
+    const item = {
+      id: `port-${String(Date.now())}`,
+      mediaKind: body.mediaKind,
+      mediaUrl: body.mediaUrl,
+      title: body.title,
+      category: body.category ?? 'HIGHLIGHT',
+      description: body.description ?? null,
+      createdAt: new Date().toISOString(),
+    };
+    mockUniversalProfile.portfolio.unshift(item);
+    return HttpResponse.json(item, { status: 201 });
+  }),
+  http.delete(`${API_BASE}/profile/me/portfolio/:itemId`, ({ params }) => {
+    const idx = mockUniversalProfile.portfolio.findIndex((i) => i.id === params['itemId']);
+    if (idx >= 0) mockUniversalProfile.portfolio.splice(idx, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(`${API_BASE}/profile/me/achievements`, async ({ request }) => {
+    const body = (await request.json()) as {
+      title: string;
+      season?: string;
+      category?: string;
+      highlightStat?: string;
+      description?: string;
+    };
+    const ach = {
+      id: `ach-${String(Date.now())}`,
+      title: body.title,
+      season: body.season ?? null,
+      category: body.category ?? 'DISTINCTION',
+      highlightStat: body.highlightStat ?? null,
+      description: body.description ?? null,
+      createdAt: new Date().toISOString(),
+    };
+    mockUniversalProfile.achievements.unshift(ach);
+    return HttpResponse.json(ach, { status: 201 });
+  }),
+  http.delete(`${API_BASE}/profile/me/achievements/:achId`, ({ params }) => {
+    const idx = mockUniversalProfile.achievements.findIndex((a) => a.id === params['achId']);
+    if (idx >= 0) mockUniversalProfile.achievements.splice(idx, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get(`${API_BASE}/stats/overview`, () => {
     const cityCounts = new Map<string, { players: number; clubs: number }>();
     for (const p of mockPlayers) {

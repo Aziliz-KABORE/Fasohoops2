@@ -77,7 +77,7 @@ public class SecurityConfig {
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/players/me").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/events", "/api/v1/events/*", "/api/v1/clubs/offers", "/api/v1/stats/**", "/api/v1/players", "/api/v1/players/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/events", "/api/v1/events/*", "/api/v1/clubs/offers", "/api/v1/stats/**", "/api/v1/players", "/api/v1/players/*", "/api/v1/media/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll()
                         // Refresh is cookie-authenticated and remains protected by CSRF.
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()

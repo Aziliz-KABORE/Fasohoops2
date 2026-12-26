@@ -1,11 +1,13 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
+  Award,
   Briefcase,
   Calendar,
-  CreditCard,
-  Eye,
+  Camera,
+  FileCheck2,
   Lock,
   MessageSquare,
   ShieldCheck,
@@ -14,13 +16,17 @@ import {
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
+import { clubPlatformApi, messagingApi } from '@/api/platform/platformApi';
+import { userProfileApi } from '@/api/profile/profileApi';
 import { RequireRole } from '@/app/guards/RequireRole';
 import { useAuthSession } from '@/app/providers';
 import { ROUTES } from '@/app/routes';
+import { eventsApi } from '@/features/events/api/eventsApi';
 import { AccountStatusBanner } from '@/shared/components/AccountStatusGate';
-import { getStatusCapabilities } from '@/shared/lib/accountStatus';
-import { BASKETBALL_EVENTS, RECRUITMENT_OFFERS } from '@/shared/data/showcaseData';
+import { LEVEL_LABELS, POSITION_LABELS } from '@/shared/data/showcaseData';
+import { formatDateFr } from '@/shared/lib/formatters';
 import { fr } from '@/shared/i18n/fr';
+import { getStatusCapabilities } from '@/shared/lib/accountStatus';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
@@ -28,8 +34,36 @@ import { Card } from '@/shared/ui/Card';
 function PlayerDashboardContent() {
   const { user } = useAuthSession();
   const capabilities = getStatusCapabilities(user);
-  const topOffers = RECRUITMENT_OFFERS.slice(0, 2);
-  const nextEvent = BASKETBALL_EVENTS[0];
+
+  const { data: profile } = useQuery({
+    queryKey: ['universal-profile-me'],
+    queryFn: () => userProfileApi.getMyProfile(),
+  });
+
+  const { data: offers = [] } = useQuery({
+    queryKey: ['dashboard-player-offers'],
+    queryFn: () => clubPlatformApi.listOffers(),
+  });
+
+  const { data: myApplications = [] } = useQuery({
+    queryKey: ['dashboard-player-applications'],
+    queryFn: () => clubPlatformApi.listMyApplications(),
+  });
+
+  const { data: events = [] } = useQuery({
+    queryKey: ['dashboard-player-events'],
+    queryFn: () => eventsApi.list({ isPublic: true }),
+  });
+
+  const { data: threads = [] } = useQuery({
+    queryKey: ['dashboard-player-threads'],
+    queryFn: () => messagingApi.listThreads(),
+  });
+
+  const topOffers = offers.slice(0, 3);
+  const nextEvent = events[0] ?? null;
+  const unreadMessages = threads.reduce((sum, t) => sum + t.unreadCount, 0);
+  const portfolioCount = (profile?.achievements.length ?? 0) + (profile?.portfolio.length ?? 0);
 
   return (
     <div className="space-y-6">
@@ -42,25 +76,43 @@ function PlayerDashboardContent() {
           className="absolute -top-20 -right-20 h-64 w-64 rounded-full bg-brand-orange/25 blur-3xl"
         />
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="orange">{user ? fr.roles[user.role] : 'Joueur'}</Badge>
-              <Badge
-                tone={
-                  capabilities.isApproved ? 'success' : capabilities.isRejected ? 'danger' : 'gold'
-                }
-              >
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                {user ? fr.statuses[user.validationStatus] : fr.statuses.PENDING}
-              </Badge>
+          <div className="flex items-center gap-4">
+            {profile?.avatarUrl ? (
+              <img
+                src={profile.avatarUrl}
+                alt={user?.fullName ?? 'Avatar joueur'}
+                className="h-16 w-16 shrink-0 rounded-2xl border-2 border-brand-orange/60 object-cover shadow-glow"
+              />
+            ) : (
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-orange to-amber-500 text-2xl font-extrabold text-white shadow-glow">
+                {(user?.fullName ?? 'F').charAt(0).toUpperCase()}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="orange">{user ? fr.roles[user.role] : 'Joueur'}</Badge>
+                <Badge
+                  tone={
+                    capabilities.isApproved
+                      ? 'success'
+                      : capabilities.isRejected
+                        ? 'danger'
+                        : 'gold'
+                  }
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  {user ? fr.statuses[user.validationStatus] : fr.statuses.PENDING}
+                </Badge>
+              </div>
+              <h1 className="text-2xl font-extrabold text-white sm:text-3xl">
+                Bonjour, {user?.fullName ?? 'Athlète FasoHoops'}
+              </h1>
+              <p className="text-sm text-slate-300">
+                Personnalisez votre portfolio sportif, postulez aux offres des clubs et suivez les
+                détections FEBBA en direct.
+              </p>
             </div>
-            <h1 className="text-2xl font-extrabold text-white sm:text-3xl">
-              Bonjour, {user?.fullName ?? 'Athlète FasoHoops'}
-            </h1>
-            <p className="text-sm text-slate-300">
-              Suivez l&apos;activité de votre profil, les offres des clubs homologués et les
-              prochaines détections FEBBA.
-            </p>
           </div>
 
           <div className="flex flex-wrap gap-2.5">
@@ -93,37 +145,38 @@ function PlayerDashboardContent() {
       <AccountStatusBanner
         user={user}
         pendingMessage="Votre licence joueur est en cours de vérification FEBBA. Les candidatures aux offres, l'inscription aux détections et la mise en avant recruteurs sont désactivées jusqu'à validation."
-        approvedMessage="Votre fiche joueur est visible par les clubs homologués et vous pouvez postuler aux offres."
+        approvedMessage="Votre fiche joueur est visible par les clubs homologués — personnalisez votre photo, vos exploits et votre portfolio vidéo."
       />
 
-      {/* KPI Strip */}
+      {/* Live KPI Strip */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card interactive className="space-y-1">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-            <span>Vues recruteurs (30j)</span>
-            <Eye className="h-4 w-4 text-brand-orange" aria-hidden="true" />
+            <span>Candidatures envoyées</span>
+            <FileCheck2 className="h-4 w-4 text-brand-orange" aria-hidden="true" />
           </div>
           <p className="text-2xl font-extrabold text-brand-navy dark:text-white">
-            {capabilities.isApproved ? '48' : '0'}
-          </p>
-          <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-            {capabilities.isApproved ? '+18% cette semaine' : 'En attente de validation'}
-          </span>
-        </Card>
-
-        <Card interactive className="space-y-1">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-            <span>Offres compatibles</span>
-            <Briefcase className="h-4 w-4 text-brand-gold" aria-hidden="true" />
-          </div>
-          <p className="text-2xl font-extrabold text-brand-navy dark:text-white">
-            {RECRUITMENT_OFFERS.length}
+            {myApplications.length}
           </p>
           <Link
             href={ROUTES.offers}
             className="text-[11px] font-bold text-brand-orange hover:underline"
           >
-            Consulter (lecture) →
+            Voir mes candidatures →
+          </Link>
+        </Card>
+
+        <Card interactive className="space-y-1">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span>Offres ouvertes</span>
+            <Briefcase className="h-4 w-4 text-brand-gold" aria-hidden="true" />
+          </div>
+          <p className="text-2xl font-extrabold text-brand-navy dark:text-white">{offers.length}</p>
+          <Link
+            href={ROUTES.offers}
+            className="text-[11px] font-bold text-brand-orange hover:underline"
+          >
+            Explorer le recrutement →
           </Link>
         </Card>
 
@@ -132,26 +185,30 @@ function PlayerDashboardContent() {
             <span>Messages non lus</span>
             <MessageSquare className="h-4 w-4 text-brand-orange" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-extrabold text-brand-navy dark:text-white">2</p>
+          <p className="text-2xl font-extrabold text-brand-navy dark:text-white">
+            {unreadMessages}
+          </p>
           <Link
             href={ROUTES.messages}
             className="text-[11px] font-bold text-brand-orange hover:underline"
           >
-            Ouvrir la boîte →
+            Ouvrir la messagerie →
           </Link>
         </Card>
 
         <Card interactive className="space-y-1">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
-            <span>Détections à venir</span>
-            <Calendar className="h-4 w-4 text-emerald-500" aria-hidden="true" />
+            <span>Exploits &amp; Médias</span>
+            <Award className="h-4 w-4 text-emerald-500" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-extrabold text-brand-navy dark:text-white">3</p>
+          <p className="text-2xl font-extrabold text-brand-navy dark:text-white">
+            {portfolioCount}
+          </p>
           <Link
-            href={ROUTES.events}
+            href={ROUTES.profile}
             className="text-[11px] font-bold text-brand-orange hover:underline"
           >
-            Calendrier FEBBA →
+            Enrichir mon portfolio →
           </Link>
         </Card>
       </div>
@@ -161,7 +218,7 @@ function PlayerDashboardContent() {
         <Card className="space-y-4 lg:col-span-7">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
-              Offres recommandées pour vous
+              Offres des clubs publiées
             </h2>
             <Link href={ROUTES.offers}>
               <Button variant="ghost" size="sm">
@@ -170,69 +227,89 @@ function PlayerDashboardContent() {
               </Button>
             </Link>
           </div>
-          <div className="space-y-3">
-            {topOffers.map((offer) => (
-              <div
-                key={offer.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-700/70 dark:bg-[#0D111D]"
-              >
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-bold text-brand-navy dark:text-white">
-                      {offer.title}
-                    </h3>
-                    <Badge tone="orange">{offer.contractType}</Badge>
+          {topOffers.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+              Aucune offre publiée par les clubs homologués pour le moment. Revenez bientôt ou
+              complétez votre portfolio !
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {topOffers.map((offer) => (
+                <div
+                  key={offer.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-700/70 dark:bg-[#0D111D]"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-bold text-brand-navy dark:text-white">
+                        {offer.title}
+                      </h3>
+                      <Badge tone="orange">{LEVEL_LABELS[offer.level]}</Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      {offer.clubName ?? 'Club homologué'} · {offer.city ?? 'Burkina Faso'} ·{' '}
+                      {POSITION_LABELS[offer.position]}
+                    </p>
                   </div>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {offer.clubName} · {offer.city} · Clôture {offer.deadline}
-                  </p>
-                </div>
 
-                {capabilities.canMutate ? (
-                  <Link href={ROUTES.offers}>
-                    <Button variant="primary" size="sm">
-                      Postuler
+                  {capabilities.canMutate ? (
+                    <Link href={ROUTES.offers}>
+                      <Button variant="primary" size="sm">
+                        Postuler
+                      </Button>
+                    </Link>
+                  ) : (
+                    <Button variant="outline" size="sm" disabled>
+                      <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                      Candidature bloquée
                     </Button>
-                  </Link>
-                ) : (
-                  <Button variant="outline" size="sm" disabled>
-                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                    Candidature bloquée
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
 
         <div className="space-y-4 lg:col-span-5">
-          {nextEvent ? (
-            <Card className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Badge tone="gold">Prochaine détection</Badge>
-                <Calendar className="h-4 w-4 text-brand-orange" aria-hidden="true" />
-              </div>
-              <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
-                {nextEvent.title}
-              </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                {nextEvent.dateLabel} · {nextEvent.venue}, {nextEvent.city}
-              </p>
-              {capabilities.canMutate ? (
-                <Link href={ROUTES.events} className="block pt-1">
-                  <Button variant="primary" size="sm" className="w-full">
-                    Réserver ma place
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                </Link>
-              ) : (
-                <Button variant="outline" size="sm" className="w-full" disabled>
-                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                  Réservation désactivée (validation requise)
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Badge tone="gold">Prochaine détection</Badge>
+              <Calendar className="h-4 w-4 text-brand-orange" aria-hidden="true" />
+            </div>
+            {nextEvent ? (
+              <>
+                <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
+                  {nextEvent.title}
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  {formatDateFr(nextEvent.startAt)} · {nextEvent.location}, {nextEvent.city}
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 className="text-lg font-extrabold text-brand-navy dark:text-white">
+                  Calendrier des détections FEBBA
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  Aucun événement publié actuellement. Consultez l&apos;agenda dès les prochaines
+                  annonces.
+                </p>
+              </>
+            )}
+            {capabilities.canMutate ? (
+              <Link href={ROUTES.events} className="block pt-1">
+                <Button variant="primary" size="sm" className="w-full">
+                  Réserver ma place
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
-              )}
-            </Card>
-          ) : null}
+              </Link>
+            ) : (
+              <Button variant="outline" size="sm" className="w-full" disabled>
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                Réservation désactivée (validation requise)
+              </Button>
+            )}
+          </Card>
 
           <Card className="space-y-3">
             <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -248,19 +325,19 @@ function PlayerDashboardContent() {
               <Link href={ROUTES.stats}>
                 <Button variant="outline" size="sm" className="w-full justify-start">
                   <TrendingUp className="h-4 w-4 text-brand-orange" aria-hidden="true" />
-                  Stats LNBB
-                </Button>
-              </Link>
-              <Link href={ROUTES.subscriptions}>
-                <Button variant="outline" size="sm" className="w-full justify-start">
-                  <CreditCard className="h-4 w-4 text-brand-orange" aria-hidden="true" />
-                  Abonnements
+                  Stats réelles
                 </Button>
               </Link>
               <Link href={ROUTES.profile}>
                 <Button variant="outline" size="sm" className="w-full justify-start">
-                  <User className="h-4 w-4 text-brand-orange" aria-hidden="true" />
-                  Mon profil
+                  <Camera className="h-4 w-4 text-brand-orange" aria-hidden="true" />
+                  Portfolio
+                </Button>
+              </Link>
+              <Link href={ROUTES.events}>
+                <Button variant="outline" size="sm" className="w-full justify-start">
+                  <Calendar className="h-4 w-4 text-brand-orange" aria-hidden="true" />
+                  Événements
                 </Button>
               </Link>
             </div>
