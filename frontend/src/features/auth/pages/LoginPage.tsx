@@ -1,31 +1,14 @@
 'use client';
 
-import {
-  ArrowRight,
-  Briefcase,
-  Building2,
-  ClipboardList,
-  KeyRound,
-  Lock,
-  Shield,
-  ShieldCheck,
-  Sparkles,
-  Trophy,
-} from 'lucide-react';
+import { ArrowRight, KeyRound, Lock, ShieldCheck, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import type { AuthUser, UserRole } from '@/api/contract';
+import type { AuthUser } from '@/api/contract';
 import { mapToAppError } from '@/api/http/errorMapper';
 import { useAuthSession } from '@/app/providers';
-import {
-  getHomeRouteForRole,
-  getPostLoginRedirect,
-  readRedirectFromSearch,
-  ROUTES,
-} from '@/app/routes';
-import { cn } from '@/shared/lib/cn';
+import { getPostLoginRedirect, readRedirectFromSearch, ROUTES } from '@/app/routes';
 import { zodResolver } from '@/shared/lib/zodResolver';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
@@ -40,77 +23,9 @@ const demoAccounts = [
   { label: 'Club (ASFB)', email: 'contact@asfb-basket.bf', pass: 'fasohoops-demo' },
 ];
 
-type PublicLoginRole = Exclude<UserRole, 'ADMIN'>;
-
-const loginProfileMeta: Record<
-  PublicLoginRole,
-  {
-    label: string;
-    subtitle: string;
-    emailLabel: string;
-    emailPlaceholder: string;
-    securityNote: string;
-    destinationLabel: string;
-    icon: typeof Trophy;
-  }
-> = {
-  PLAYER: {
-    label: 'Joueur',
-    subtitle: 'Accédez à votre fiche sportive privée, vos offres et vos événements.',
-    emailLabel: 'Adresse e-mail du joueur',
-    emailPlaceholder: 'amadou.ouedraogo@fasohoops.bf',
-    securityNote:
-      'Connexion directe par mot de passe. Redirection vers votre tableau de bord Joueur.',
-    destinationLabel: 'Tableau de bord Joueur',
-    icon: Trophy,
-  },
-  CLUB: {
-    label: 'Club',
-    subtitle: 'Pilotez vos effectifs, offres de recrutement et candidatures reçues.',
-    emailLabel: 'E-mail officiel du club',
-    emailPlaceholder: 'contact@club-basket.bf',
-    securityNote:
-      'Double authentification (MFA TOTP) obligatoire pour protéger les accès recrutement du club.',
-    destinationLabel: 'Espace Représentant Club',
-    icon: Building2,
-  },
-  COACH: {
-    label: 'Entraîneur',
-    subtitle: 'Gérez vos séances de détection et suivez les joueurs homologués.',
-    emailLabel: 'Adresse e-mail de l’entraîneur',
-    emailPlaceholder: 'coach.sawadogo@fasohoops.bf',
-    securityNote:
-      'Les actions sur les effectifs nécessitent la validation FEBBA (statut APPROVED).',
-    destinationLabel: 'Espace Entraîneur',
-    icon: ClipboardList,
-  },
-  AGENT: {
-    label: 'Agent',
-    subtitle: 'Suivez vos joueurs mandatés et vos échanges avec les clubs.',
-    emailLabel: 'Adresse e-mail de l’agent',
-    emailPlaceholder: 'agent@cabinet-hoops.bf',
-    securityNote: 'Accès encadré par l’agrément fédéral FEBBA.',
-    destinationLabel: 'Espace Agent Sportif',
-    icon: Briefcase,
-  },
-  GUARDIAN: {
-    label: 'Tuteur légal',
-    subtitle: 'Accordez, consultez ou révoquez le consentement d’un joueur mineur.',
-    emailLabel: 'Adresse e-mail du parent / tuteur',
-    emailPlaceholder: 'tuteur.diallo@famille.bf',
-    securityNote:
-      'Aucune validation FEBBA requise pour gérer les consentements sous votre tutelle.',
-    destinationLabel: 'Espace Consentements Tuteur',
-    icon: Shield,
-  },
-};
-
-const loginProfiles: PublicLoginRole[] = ['PLAYER', 'CLUB', 'COACH', 'AGENT', 'GUARDIAN'];
-
 export default function LoginPage() {
   const router = useRouter();
-  const { setSession } = useAuthSession();
-  const [selectedProfile, setSelectedProfile] = useState<PublicLoginRole>('PLAYER');
+  const { user, isLoadingSession, setSession } = useAuthSession();
   const [serverError, setServerError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [mfaChallengeToken, setMfaChallengeToken] = useState<string | null>(null);
@@ -124,7 +39,6 @@ export default function LoginPage() {
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotLoading, setForgotLoading] = useState(false);
 
-  const profileConfig = loginProfileMeta[selectedProfile];
   const mocksEnabled =
     process.env.NEXT_PUBLIC_ENABLE_MOCKS === 'true' && process.env.NODE_ENV !== 'production';
 
@@ -141,11 +55,20 @@ export default function LoginPage() {
     },
   });
 
-  const completeLoginRedirect = (accessToken: string, user: AuthUser) => {
-    setSession(accessToken, user);
+  // Si l'utilisateur est déjà connecté (session active), le rediriger automatiquement vers son dashboard.
+  useEffect(() => {
+    if (!isLoadingSession && user && !pendingMfaEnroll && !mfaChallengeToken) {
+      const from =
+        typeof window !== 'undefined' ? readRedirectFromSearch(window.location.search) : null;
+      router.replace(getPostLoginRedirect(user, from));
+    }
+  }, [isLoadingSession, mfaChallengeToken, pendingMfaEnroll, router, user]);
+
+  const completeLoginRedirect = (accessToken: string, loggedUser: AuthUser) => {
+    setSession(accessToken, loggedUser);
     const from =
       typeof window !== 'undefined' ? readRedirectFromSearch(window.location.search) : null;
-    router.replace(getPostLoginRedirect(user, from));
+    router.replace(getPostLoginRedirect(loggedUser, from));
   };
 
   const onSubmit = async (values: LoginFormValues) => {
@@ -223,6 +146,7 @@ export default function LoginPage() {
           restrictedToken={pendingMfaEnroll.token}
           onCompleted={(completed) => {
             if (completed.accessToken && completed.user) {
+              setPendingMfaEnroll(null);
               completeLoginRedirect(completed.accessToken, completed.user);
             }
           }}
@@ -236,7 +160,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-xl px-4 py-10">
+    <div className="mx-auto max-w-md px-4 py-10">
       <Card className="motion-safe:animate-fade-up space-y-6">
         <div className="space-y-2 text-center">
           <div className="mx-auto inline-flex items-center gap-1.5 rounded-pill bg-orange-50 px-3 py-1 text-xs font-bold text-orange-800 dark:bg-orange-950/50 dark:text-brand-gold">
@@ -248,66 +172,15 @@ export default function LoginPage() {
               ? 'Vérification en deux étapes'
               : showForgot
                 ? 'Mot de passe oublié'
-                : `Connexion — ${profileConfig.label}`}
+                : 'Connexion'}
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300">
             {mfaChallengeToken
               ? 'Entrez le code à 6 chiffres de votre application TOTP ou un code de secours.'
               : showForgot
                 ? 'Recevez un lien de réinitialisation par e-mail.'
-                : profileConfig.subtitle}
+                : 'Accédez directement à votre tableau de bord avec vos identifiants.'}
           </p>
-        </div>
-
-        {!mfaChallengeToken && !showForgot ? (
-          <div className="space-y-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Choisissez votre espace de connexion
-            </p>
-            <div
-              role="tablist"
-              aria-label="Profil de connexion"
-              className="grid grid-cols-3 gap-1.5 sm:grid-cols-5"
-            >
-              {loginProfiles.map((roleKey) => {
-                const meta = loginProfileMeta[roleKey];
-                const Icon = meta.icon;
-                const active = selectedProfile === roleKey;
-                return (
-                  <button
-                    key={roleKey}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => {
-                      setSelectedProfile(roleKey);
-                      setServerError(null);
-                    }}
-                    className={cn(
-                      'flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-center text-[11px] font-bold transition-all',
-                      active
-                        ? 'border-brand-orange bg-orange-50 text-brand-orange shadow-sm dark:bg-orange-950/40 dark:text-brand-gold'
-                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-[#0D111D] dark:text-slate-300',
-                    )}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                    <span className="truncate">{meta.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ) : null}
-
-        <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 dark:border-slate-700 dark:bg-[#0D111D] dark:text-slate-300">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange" aria-hidden="true" />
-          <div className="space-y-0.5">
-            <p>{profileConfig.securityNote}</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Destination : <strong>{profileConfig.destinationLabel}</strong> (
-              {getHomeRouteForRole(selectedProfile)})
-            </p>
-          </div>
         </div>
 
         {serverError ? (
@@ -373,7 +246,7 @@ export default function LoginPage() {
               key="forgot-email-input"
               label="Votre adresse e-mail"
               type="email"
-              placeholder={profileConfig.emailPlaceholder}
+              placeholder="nom@exemple.bf"
               value={forgotEmail}
               onChange={(e) => {
                 setForgotEmail(e.target.value);
@@ -402,20 +275,15 @@ export default function LoginPage() {
             className="space-y-4"
             noValidate
           >
-            <div className="space-y-1">
-              <Input
-                key="login-email-input"
-                label="Adresse e-mail"
-                type="email"
-                autoComplete="email"
-                placeholder={profileConfig.emailPlaceholder}
-                error={errors.email?.message}
-                {...register('email')}
-              />
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {profileConfig.emailLabel}
-              </p>
-            </div>
+            <Input
+              key="login-email-input"
+              label="Adresse e-mail"
+              type="email"
+              autoComplete="email"
+              placeholder="nom@exemple.bf"
+              error={errors.email?.message}
+              {...register('email')}
+            />
             <Input
               key="login-password-input"
               label="Mot de passe"
@@ -426,16 +294,12 @@ export default function LoginPage() {
               {...register('password')}
             />
             <div className="flex items-center justify-between text-xs">
-              {selectedProfile === 'GUARDIAN' ? (
-                <Link
-                  href={ROUTES.consentAccept}
-                  className="font-semibold text-brand-navy hover:underline dark:text-slate-200"
-                >
-                  J&apos;ai un lien d&apos;invitation tuteur
-                </Link>
-              ) : (
-                <span />
-              )}
+              <Link
+                href={ROUTES.consentAccept}
+                className="font-semibold text-slate-600 hover:text-brand-orange dark:text-slate-300"
+              >
+                Lien tuteur légal
+              </Link>
               <button
                 type="button"
                 onClick={() => {
@@ -451,6 +315,10 @@ export default function LoginPage() {
               Se connecter
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
+            <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-brand-orange" aria-hidden="true" />
+              Redirection automatique vers votre espace (MFA TOTP requise pour les clubs).
+            </p>
           </form>
         )}
 

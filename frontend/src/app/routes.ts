@@ -48,7 +48,12 @@ export function isSafeInternalPath(path: string | null | undefined): path is str
   if (!path) return false;
   if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return false;
   const pathname = path.split(/[?#]/)[0] ?? '';
-  if (pathname === ROUTES.login || pathname === ROUTES.register || pathname === ROUTES.forbidden) {
+  if (
+    pathname === ROUTES.home ||
+    pathname === ROUTES.login ||
+    pathname === ROUTES.register ||
+    pathname === ROUTES.forbidden
+  ) {
     return false;
   }
   return true;
