@@ -23,6 +23,7 @@ describe('Centralized post-login routing', () => {
     expect(isSafeInternalPath('/\\evil')).toBe(false);
     expect(isSafeInternalPath(ROUTES.login)).toBe(false);
     expect(isSafeInternalPath(ROUTES.register)).toBe(false);
+    expect(isSafeInternalPath(ROUTES.home)).toBe(false);
     expect(isSafeInternalPath('/profil')).toBe(true);
   });
 
